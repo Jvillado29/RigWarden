@@ -5,7 +5,7 @@
     y deshacer cualquier cambio. Pensada para usuarios sin conocimientos técnicos.
 
     Uso (PowerShell):
-        irm https://raw.githubusercontent.com/Jvillado29/rigwarden/estable/RigWarden.ps1 | iex
+        irm https://raw.githubusercontent.com/Jvillado29/RigWarden/estable/RigWarden.ps1 | iex
 
     Secciones: Inicio automático · Procesos · Seguridad · Limpieza · Gaming · Programas · Deshacer
 #>
@@ -17,7 +17,7 @@ $AppName    = 'RigWarden'
 $AppVersion = '0.7.2'
 # Repositorio oficial:
 # Rama "estable": solo cambia cuando se publica una versión que ha pasado las pruebas.
-$RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/estable/RigWarden.ps1'
+$RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/RigWarden/estable/RigWarden.ps1'
 
 # ----------------------------------------------------------------------------------------------
 #  Si se ejecuta como archivo en Windows PowerShell 5.1, se vuelve a cargar leyendo el archivo
@@ -4219,7 +4219,7 @@ th{color:var(--muted);font-weight:600;font-size:12px;border-top:0;background:#F5
         W '</table>'
     }
     W '</section>'
-    W '<footer>Informe creado en este PC con RigWarden (github.com/Jvillado29/rigwarden). No se ha enviado a ningún sitio.</footer></main></body></html>'
+    W '<footer>Informe creado en este PC con RigWarden (github.com/Jvillado29/RigWarden). No se ha enviado a ningún sitio.</footer></main></body></html>'
     return $sb.ToString()
 }
 

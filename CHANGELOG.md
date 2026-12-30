@@ -19,7 +19,7 @@
 
 - **Versiones publicadas:** a partir de ahora cada versión se publica como release en GitHub, con sus notas y el archivo descargable, solo si pasa antes las pruebas automáticas en Windows.
 - **Nuevo comando de instalación:** descarga la última versión publicada, sin esperas por la caché de GitHub y sin recibir cambios a medio probar:
-  `irm https://raw.githubusercontent.com/Jvillado29/rigwarden/estable/RigWarden.ps1 | iex`
+  `irm https://raw.githubusercontent.com/Jvillado29/RigWarden/estable/RigWarden.ps1 | iex`
   El comando antiguo (con `main`) sigue funcionando, pero da la versión en desarrollo.
 
 ## 0.6.1 · 21/12/2026

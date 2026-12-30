@@ -7,7 +7,7 @@
   <img alt="Windows 10 y 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4">
   <img alt="PowerShell 5.1+" src="https://img.shields.io/badge/PowerShell-5.1%2B-5391FE">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-green">
-  <a href="https://github.com/Jvillado29/rigwarden/actions/workflows/pruebas.yml"><img alt="Pruebas" src="https://github.com/Jvillado29/rigwarden/actions/workflows/pruebas.yml/badge.svg"></a>
+  <a href="https://github.com/Jvillado29/RigWarden/actions/workflows/pruebas.yml"><img alt="Pruebas" src="https://github.com/Jvillado29/RigWarden/actions/workflows/pruebas.yml/badge.svg"></a>
 </p>
 
 **RigWarden** es el guardián de tu PC: una herramienta gratuita para Windows que te enseña **todo lo que se pone en marcha en tu PC**, te explica en lenguaje sencillo **qué es cada cosa y por qué podría ser peligrosa**, y te deja decidir qué mantener, qué desactivar y qué eliminar. Todo lo que cambies se puede deshacer.
@@ -21,14 +21,14 @@ Nació después de limpiar un PC de juegos infectado con un minero de criptomone
 Abre **PowerShell** (clic derecho en el botón de Inicio → *Terminal* o *Windows PowerShell*), pega esto y pulsa Enter:
 
 ```powershell
-irm https://raw.githubusercontent.com/Jvillado29/rigwarden/estable/RigWarden.ps1 | iex
+irm https://raw.githubusercontent.com/Jvillado29/RigWarden/estable/RigWarden.ps1 | iex
 ```
 
 Acepta el aviso de Windows para darle permisos de administrador y se abrirá la ventana. No se instala nada: al cerrarla, no queda nada en marcha.
 
-> ¿Prefieres un archivo? Descarga `RigWarden.ps1` de la [última versión publicada](https://github.com/Jvillado29/rigwarden/releases/latest), haz clic derecho sobre él → **Ejecutar con PowerShell**.
+> ¿Prefieres un archivo? Descarga `RigWarden.ps1` de la [última versión publicada](https://github.com/Jvillado29/RigWarden/releases/latest), haz clic derecho sobre él → **Ejecutar con PowerShell**.
 >
-> El comando descarga siempre la última versión publicada, que ha pasado las pruebas automáticas en Windows. Las versiones anteriores están en [Releases](https://github.com/Jvillado29/rigwarden/releases) y en las [etiquetas](https://github.com/Jvillado29/rigwarden/tags) del repositorio.
+> El comando descarga siempre la última versión publicada, que ha pasado las pruebas automáticas en Windows. Las versiones anteriores están en [Releases](https://github.com/Jvillado29/RigWarden/releases) y en las [etiquetas](https://github.com/Jvillado29/RigWarden/tags) del repositorio.
 
 ## Qué hace
 
