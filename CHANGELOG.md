@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.8.0 · 30/12/2026
+
+- **Aviso de versión nueva:** al abrirse, RigWarden pregunta a GitHub cuál es la última versión publicada. Si hay una más nueva, aparece un aviso arriba con "Ver novedades" y "Actualizar ahora". Si lo abriste desde un archivo, lo sustituye por el nuevo (guardando el anterior como copia) y se vuelve a abrir. No se envía ningún dato tuyo.
+- **Seguridad > Actualizaciones de Windows:** nueva comprobación. Dice cuándo se instaló la última actualización y avisa si Windows lleva más de 45 días sin actualizarse, si las actualizaciones están en pausa o si hay un reinicio pendiente para terminar de instalarlas. El botón abre Windows Update.
+- **Seguridad > Análisis del antivirus:** si nunca se ha hecho un análisis completo (o hace más de 60 días), el botón lo lanza directamente.
+- **Seguridad > Arranque seguro y TPM:** las instrucciones ya no son solo para placas MSI; explican dónde está cada opción en ASUS, MSI, Gigabyte y ASRock, y el botón reinicia el PC directamente en la BIOS.
+
 ## 0.7.2 · 30/12/2026
 
 - **Gaming > Estado del equipo:** cada recomendación lleva un botón que te lleva a donde se cambia: "Abrir Pantalla avanzada" para los hercios del monitor, "Abrir Almacenamiento" para un disco casi lleno, "Descargar el driver" a la página oficial de NVIDIA, AMD o Intel, y "Reiniciar y entrar en la BIOS" para activar EXPO/XMP, con una explicación de dónde está la opción en cada marca de placa base.

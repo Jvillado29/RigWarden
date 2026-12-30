@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión" src="https://img.shields.io/badge/versión-0.7.2-27D3A2">
+  <img alt="Versión" src="https://img.shields.io/badge/versión-0.8.0-27D3A2">
   <img alt="Windows 10 y 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4">
   <img alt="PowerShell 5.1+" src="https://img.shields.io/badge/PowerShell-5.1%2B-5391FE">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-green">
@@ -60,7 +60,7 @@ Acepta el aviso de Windows para darle permisos de administrador y se abrirá la 
 - **Desactivar** no borra nada: usa los mismos mecanismos que el Administrador de tareas y el Programador de tareas de Windows.
 - **Eliminar** guarda antes una copia: el valor del registro, el archivo, el XML de la tarea o la exportación `.reg` del servicio.
 - El historial y las copias se guardan en `C:\ProgramData\RigWarden`.
-- **No envía nada a internet.** Solo abre el navegador si pulsas *Buscar en internet* o *Comprobar en VirusTotal*. En ese caso, se envía únicamente la huella SHA-256 del archivo, no el archivo.
+- **No envía datos tuyos a internet.** Lo único que hace por su cuenta es preguntar a GitHub, al abrirse, cuál es la última versión publicada, para avisarte si hay una nueva. Solo abre el navegador si pulsas *Buscar en internet* o *Comprobar en VirusTotal*; en ese caso se envía únicamente la huella SHA-256 del archivo, no el archivo.
 - Ejecuta RigWarden **solo desde este repositorio**. Cualquier copia en otra web puede estar modificada.
 
 ## Requisitos

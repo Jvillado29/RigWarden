@@ -14,10 +14,12 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.7.2'
+$AppVersion = '0.8.0'
 # Repositorio oficial:
 # Rama "estable": solo cambia cuando se publica una versión que ha pasado las pruebas.
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/RigWarden/estable/RigWarden.ps1'
+$RepoApi    = 'https://api.github.com/repos/Jvillado29/RigWarden/releases/latest'
+$script:SelfPath = $PSCommandPath
 
 # ----------------------------------------------------------------------------------------------
 #  Si se ejecuta como archivo en Windows PowerShell 5.1, se vuelve a cargar leyendo el archivo
@@ -949,7 +951,8 @@ function Get-SecurityChecks {
         $qt = 'nunca'; if ($q -lt 10000) { $qt = "hace $q día(s)" }
         $ft = 'nunca'; if ($f -lt 10000) { $ft = "hace $f día(s)" }
         $st = 'Correcto'; if ($q -gt 14 -and $f -gt 14) { $st = 'Atención' }
-        $list += New-Check 'scan' 'Análisis del antivirus' $st "Último análisis rápido: $qt · último análisis completo: $ft." $exp 'Lanzar análisis rápido'
+        if ($f -gt 60) { $list += New-Check 'scan' 'Análisis del antivirus' $st "Último análisis rápido: $qt · último análisis completo: $ft." ($exp + ' El completo revisa todo el disco y conviene hacerlo de vez en cuando; tarda más de una hora, pero puedes seguir usando el PC.') 'Lanzar análisis completo' 'full' }
+        else { $list += New-Check 'scan' 'Análisis del antivirus' $st "Último análisis rápido: $qt · último análisis completo: $ft." $exp 'Lanzar análisis rápido' 'quick' }
 
         # 7. Protección contra alteraciones
         $exp = 'Impide que otros programas (incluido el malware) cambien la configuración de Defender. Debería estar activada.'
@@ -1025,18 +1028,51 @@ function Get-SecurityChecks {
     $exp = 'El arranque seguro impide que se cargue software no autorizado antes que Windows. Lo exigen varios juegos con antitrampas (Battlefield 6, Call of Duty, Valorant en Windows 11). Se activa en la BIOS.'
     $sb = $null; try { $sb = Confirm-SecureBootUEFI -ErrorAction Stop } catch { $sb = $null }
     if ($sb -eq $true) { $list += New-Check 'sb' 'Arranque seguro (Secure Boot)' 'Correcto' 'Activado.' $exp }
-    elseif ($sb -eq $false) { $list += New-Check 'sb' 'Arranque seguro (Secure Boot)' 'Atención' 'El PC arranca en modo UEFI, pero el arranque seguro está desactivado.' $exp 'Cómo activarlo' }
-    else { $list += New-Check 'sb' 'Arranque seguro (Secure Boot)' 'Atención' 'El PC arranca en modo antiguo (BIOS/CSM) o no se pudo comprobar.' $exp 'Cómo activarlo' }
+    elseif ($sb -eq $false) { $list += New-Check 'sb' 'Arranque seguro (Secure Boot)' 'Atención' 'El PC arranca en modo UEFI, pero el arranque seguro está desactivado.' $exp 'Reiniciar en la BIOS' }
+    else { $list += New-Check 'sb' 'Arranque seguro (Secure Boot)' 'Atención' 'El PC arranca en modo antiguo (BIOS/CSM) o no se pudo comprobar.' $exp 'Reiniciar en la BIOS' }
 
     # 13. TPM
     $exp = 'El TPM es un chip de seguridad (en los Ryzen va dentro del procesador y se llama fTPM). Lo necesitan Windows 11 y algunos antitrampas. Se activa en la BIOS.'
     try {
         $tpm = Get-Tpm -ErrorAction Stop
         if ($tpm.TpmPresent -and $tpm.TpmReady) { $list += New-Check 'tpm' 'Chip de seguridad (TPM)' 'Correcto' 'Presente y listo.' $exp }
-        else { $list += New-Check 'tpm' 'Chip de seguridad (TPM)' 'Atención' 'No está activado o no está listo.' $exp 'Cómo activarlo' }
-    } catch { $list += New-Check 'tpm' 'Chip de seguridad (TPM)' 'Atención' 'No se pudo comprobar.' $exp 'Cómo activarlo' }
+        else { $list += New-Check 'tpm' 'Chip de seguridad (TPM)' 'Atención' 'No está activado o no está listo.' $exp 'Reiniciar en la BIOS' }
+    } catch { $list += New-Check 'tpm' 'Chip de seguridad (TPM)' 'Atención' 'No se pudo comprobar.' $exp 'Reiniciar en la BIOS' }
+
+    # 14. Windows Update
+    $exp = 'Las actualizaciones de Windows corrigen fallos de seguridad que el malware aprovecha. Windows las instala solo, pero a veces se quedan en pausa, esperando un reinicio o atascadas.'
+    try {
+        $w = Get-WindowsUpdateStatus
+        $parts = @()
+        if ($null -ne $w.Dias) { $parts += "Última actualización instalada: hace $($w.Dias) día(s) ($($w.Ultima.ToString('dd/MM/yyyy')))." }
+        else { $parts += 'No se pudo saber cuándo fue la última actualización.' }
+        if ($w.Reinicio) { $parts += 'Hay un reinicio pendiente para terminar de instalar actualizaciones.' }
+        if ($w.Pausa) { $parts += "Las actualizaciones están en pausa hasta el $($w.Pausa.ToString('dd/MM/yyyy'))." }
+        $st = 'Correcto'
+        if ($null -ne $w.Dias -and $w.Dias -gt 90) { $st = 'Problema' }
+        elseif ($w.Reinicio -or $w.Pausa -or ($null -ne $w.Dias -and $w.Dias -gt 45)) { $st = 'Atención' }
+        $extra = ''
+        if ($w.Reinicio) { $extra += ' Reinicia el PC cuando puedas para terminar de instalarlas.' }
+        if ($st -ne 'Correcto' -and -not $w.Reinicio) { $extra += ' Abre Windows Update y pulsa "Buscar actualizaciones" (y "Reanudar" si están en pausa).' }
+        $list += New-Check 'wu' 'Actualizaciones de Windows' $st ($parts -join ' ') ($exp + $extra) 'Abrir Windows Update'
+    } catch { }
 
     return $list
+}
+
+function Get-WindowsUpdateStatus {
+    $reboot = (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\WindowsUpdate\Auto Update\RebootRequired') -or
+              (Test-Path -LiteralPath 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\Component Based Servicing\RebootPending')
+    $last = $null
+    try { $last = @(Get-HotFix -ErrorAction Stop | Where-Object { $_.InstalledOn } | Sort-Object InstalledOn -Descending | Select-Object -First 1)[0].InstalledOn } catch { }
+    $pause = $null
+    $pv = Get-RegValueOr 'HKLM:\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings' 'PauseUpdatesExpiryTime' $null
+    if ($pv) {
+        try { $d = [datetime]::Parse("$pv", [Globalization.CultureInfo]::InvariantCulture, [Globalization.DateTimeStyles]::AdjustToUniversal); if ($d -gt (Get-Date).ToUniversalTime()) { $pause = $d.ToLocalTime() } } catch { }
+    }
+    $days = $null
+    if ($last) { $days = [int]((Get-Date) - [datetime]$last).TotalDays }
+    return [pscustomobject]@{ Ultima = $last; Dias = $days; Reinicio = [bool]$reboot; Pausa = $pause }
 }
 
 function Get-StateOrder([string]$Estado) {
@@ -1313,6 +1349,16 @@ $script:Xaml = @'
       </DockPanel>
     </Border>
 
+    <Border x:Name="UpdateBar" DockPanel.Dock="Top" Background="#E1F5EF" BorderBrush="#9ED9C6" BorderThickness="0,0,0,1" Padding="24,8" Visibility="Collapsed">
+      <DockPanel>
+        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+          <Button x:Name="BtnUpdateNotes" Content="Ver novedades" Margin="0,0,8,0"/>
+          <Button x:Name="BtnUpdateNow" Style="{StaticResource Primary}" Content="Actualizar ahora" Margin="0"/>
+        </StackPanel>
+        <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="#0B7A5E" VerticalAlignment="Center" Margin="0,0,10,0"/>
+        <TextBlock x:Name="TxtUpdate" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#0B7A5E" TextWrapping="Wrap"/>
+      </DockPanel>
+    </Border>
     <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0">
 
       <TabItem Header="Inicio automático" Tag="&#xE7E8;">
@@ -1684,7 +1730,7 @@ La pestaña Programas instala con un clic los programas más habituales (navegad
 
 == Privacidad ==
 
-La herramienta no envía nada a internet por su cuenta. Solo abre el navegador cuando pulsas "Buscar en internet" o "Comprobar en VirusTotal". Los registros y copias se guardan en $($script:DataDir).
+La herramienta no envía datos tuyos a internet. Lo único que hace por su cuenta es preguntar a GitHub, al abrirse, cuál es la última versión publicada, para avisarte si hay una nueva. Abre el navegador solo cuando pulsas "Buscar en internet" o "Comprobar en VirusTotal". Los registros y copias se guardan en $($script:DataDir).
 
 Versión $AppVersion
 "@
@@ -2161,18 +2207,44 @@ function Invoke-SecFix {
         'av'     { Start-Process 'windowsdefender:'; return }
         'tamper' { Start-Process 'windowsdefender://threatsettings'; return }
         'hosts'  { Start-Process notepad.exe (Join-Path $env:SystemRoot 'System32\drivers\etc\hosts'); return }
-        'sb'     { Show-Info "El arranque seguro se activa en la BIOS, no desde Windows.`n`nEn placas MSI: entra en la BIOS con Supr al encender, pulsa F7 y ve a Settings > Advanced > Windows OS Configuration. Pon 'BIOS CSM/UEFI Mode' en UEFI y después activa 'Secure Boot'. Guarda con F10.`n`nImportante: Windows debe estar instalado en modo UEFI (disco GPT). Si el PC arranca en modo antiguo, primero hay que convertir el disco."; return }
-        'tpm'    { Show-Info "El TPM se activa en la BIOS, no desde Windows.`n`nEn placas MSI con Ryzen: entra en la BIOS con Supr al encender, pulsa F7 y ve a Settings > Security > Trusted Computing. Pon 'Security Device Support' en Enabled y 'AMD fTPM switch' en 'AMD CPU fTPM'. Guarda con F10."; return }
+        'sb'     {
+            $m = "El arranque seguro se activa en la BIOS, no desde Windows. El PC se reiniciará en 10 segundos y entrará directamente en ella; guarda antes lo que tengas abierto.`n`n" +
+                 "Desactiva primero el modo antiguo (CSM) y después activa Secure Boot:`n" +
+                 "  - ASUS: Boot > CSM: Disabled; Boot > Secure Boot > OS Type: Windows UEFI mode.`n" +
+                 "  - MSI: Settings > Advanced > Windows OS Configuration > BIOS UEFI/CSM Mode: UEFI; después Secure Boot: Enabled.`n" +
+                 "  - Gigabyte: Boot > CSM Support: Disabled; Boot > Secure Boot: Enabled.`n" +
+                 "  - ASRock: Boot > CSM: Disabled; Security > Secure Boot: Enabled.`n" +
+                 "Guarda con F10.`n`nImportante: Windows debe estar instalado en modo UEFI (disco GPT). Si el PC arranca en modo antiguo, primero hay que convertir el disco, o Windows no arrancará.`n`n¿Reiniciar ahora en la BIOS?"
+            Invoke-CheckAction @{ Tipo = 'bios'; Mensaje = $m }
+            return
+        }
+        'tpm'    {
+            $m = "El TPM se activa en la BIOS, no desde Windows. El PC se reiniciará en 10 segundos y entrará directamente en ella; guarda antes lo que tengas abierto.`n`n" +
+                 "Con procesador AMD se llama fTPM; con Intel, PTT:`n" +
+                 "  - ASUS: Advanced > AMD fTPM configuration (o PCH-FW Configuration > PTT en Intel).`n" +
+                 "  - MSI: Settings > Security > Trusted Computing > Security Device Support: Enabled.`n" +
+                 "  - Gigabyte: Settings > Miscellaneous > AMD CPU fTPM o Intel Platform Trust Technology (PTT).`n" +
+                 "  - ASRock: Security > AMD fTPM switch o Intel PTT.`n" +
+                 "Guarda con F10.`n`n¿Reiniciar ahora en la BIOS?"
+            Invoke-CheckAction @{ Tipo = 'bios'; Mensaje = $m }
+            return
+        }
         'firmas' {
             Set-Busy 'Actualizando las firmas del antivirus...'
             Update-MpSignature -ErrorAction Stop
             Clear-Busy 'Firmas actualizadas.'
         }
         'scan'   {
-            Start-Process powershell.exe -WindowStyle Minimized -ArgumentList '-NoProfile -Command Start-MpScan -ScanType QuickScan'
-            Show-Info 'El análisis rápido se está ejecutando en segundo plano. Verás el resultado en Seguridad de Windows > Protección antivirus y contra amenazas.'
+            if ($c.Datos -eq 'full') {
+                Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile -Command Start-MpScan -ScanType FullScan'
+                Show-Info 'El análisis completo ha empezado en segundo plano. Puede tardar más de una hora; puedes seguir usando el PC. Verás el progreso y el resultado en Seguridad de Windows > Protección antivirus y contra amenazas.'
+            } else {
+                Start-Process powershell.exe -WindowStyle Hidden -ArgumentList '-NoProfile -Command Start-MpScan -ScanType QuickScan'
+                Show-Info 'El análisis rápido se está ejecutando en segundo plano. Verás el resultado en Seguridad de Windows > Protección antivirus y contra amenazas.'
+            }
             return
         }
+        'wu'     { Start-Process 'ms-settings:windowsupdate'; return }
         'excl'   {
             $n = 0
             foreach ($x in @($c.Datos)) {
@@ -3271,6 +3343,7 @@ function Invoke-CheckAction($Accion) {
                "  - Gigabyte: Tweaker > Extreme Memory Profile (X.M.P.).`n" +
                "  - ASRock: OC Tweaker > DRAM Profile Configuration.`n" +
                "Después guarda con F10 y el PC arrancará normal. Si algo va mal, la BIOS suele volver sola a los valores anteriores.`n`n¿Reiniciar ahora?"
+        if ($Accion.Mensaje) { $msg = $Accion.Mensaje }
         if (-not (Ask-YesNo $msg)) { return }
         $p = Start-Process -FilePath 'shutdown.exe' -ArgumentList '/r', '/fw', '/t', '10' -WindowStyle Hidden -Wait -PassThru
         if ($p.ExitCode -ne 0) { Show-Info 'Este PC no permite entrar en la BIOS desde Windows. Reinícialo y pulsa la tecla Supr (o F2) nada más encenderse.' }
@@ -4269,6 +4342,78 @@ function Start-PcReport {
     } @($withProc)
 }
 
+# --- Aviso de versión nueva -------------------------------------------------------------------
+# Al abrirse, RigWarden pregunta a GitHub cuál es la última versión publicada. Solo eso: no envía datos.
+$script:UpdateJob = $null
+$script:UpdateInfo = $null
+
+function Get-LatestRelease {
+    try {
+        [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+        $r = Invoke-RestMethod -Uri $RepoApi -Headers @{ 'User-Agent' = 'RigWarden' } -TimeoutSec 10 -UseBasicParsing -ErrorAction Stop
+        $asset = @($r.assets | Where-Object { $_.name -eq 'RigWarden.ps1' } | Select-Object -First 1)
+        $dl = ''
+        if ($asset.Count -gt 0) { $dl = "$($asset[0].browser_download_url)" }
+        return [pscustomobject]@{ Version = "$($r.tag_name)".TrimStart('v'); Url = "$($r.html_url)"; Descarga = $dl }
+    } catch { return $null }
+}
+
+function Test-NewerVersion([string]$Latest, [string]$Current) {
+    try { return ([version]$Latest -gt [version]$Current) } catch { return $false }
+}
+
+function Start-UpdateCheck {
+    if ($env:RIGWARDEN_NOUPDATE -eq '1') { return }
+    $ps = New-BackgroundPowerShell
+    [void]$ps.AddScript('Get-LatestRelease')
+    $timer = New-Object System.Windows.Threading.DispatcherTimer
+    $timer.Interval = [TimeSpan]::FromMilliseconds(500)
+    $script:UpdateJob = @{ PS = $ps; Async = $ps.BeginInvoke(); Timer = $timer }
+    $timer.Add_Tick({ Invoke-Safe { Test-UpdateCheck } })
+    $timer.Start()
+}
+
+function Test-UpdateCheck {
+    $j = $script:UpdateJob
+    if (-not $j -or -not $j.Async.IsCompleted) { return }
+    $j.Timer.Stop()
+    $script:UpdateJob = $null
+    $r = $null
+    try { $r = @($j.PS.EndInvoke($j.Async))[0] } catch { }
+    try { $j.PS.Runspace.Dispose(); $j.PS.Dispose() } catch { }
+    if ($r -and (Test-NewerVersion $r.Version $AppVersion)) {
+        $script:UpdateInfo = $r
+        $script:UI.TxtUpdate.Text = "Hay una versión nueva de RigWarden: la $($r.Version). Tienes la $AppVersion."
+        $script:UI.UpdateBar.Visibility = 'Visible'
+    }
+}
+
+function Start-SelfUpdate {
+    $u = $script:UpdateInfo
+    if (-not $u) { return }
+    $src = $u.Descarga
+    if (-not $src) { $src = $RepoRawUrl }
+    if ($script:SelfPath -and (Test-Path -LiteralPath $script:SelfPath)) {
+        $target = $script:SelfPath
+        $msg = "Se descargará RigWarden $($u.Version) y sustituirá a este archivo:`n$target`n`nLa versión actual se guarda al lado como copia (.anterior). RigWarden se cerrará y se abrirá la versión nueva.`n`n¿Continuar?"
+    } else {
+        $target = Join-Path $script:DataDir 'RigWarden.ps1'
+        $msg = "Se descargará RigWarden $($u.Version). Esta ventana se cerrará y se abrirá la versión nueva.`n`n¿Continuar?"
+    }
+    if (-not (Ask-YesNo $msg)) { return }
+    Set-Busy 'Descargando la versión nueva...'
+    $tmp = $target + '.nuevo'
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    Invoke-WebRequest -Uri $src -OutFile $tmp -UseBasicParsing -Headers @{ 'User-Agent' = 'RigWarden' } -ErrorAction Stop
+    $txt = [IO.File]::ReadAllText($tmp, [Text.Encoding]::UTF8)
+    if ($txt -notmatch "\$AppVersion = '([^']+)'") { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue; throw 'El archivo descargado no es RigWarden.' }
+    if (Test-Path -LiteralPath $target) { Copy-Item -LiteralPath $target -Destination ($target + '.anterior') -Force }
+    Move-Item -LiteralPath $tmp -Destination $target -Force
+    Add-ChangeLog 'RigWarden' "Actualizado de la $AppVersion a la $($Matches[1])." 'Info' @{}
+    Start-Process powershell.exe -ArgumentList "-STA -NoProfile -ExecutionPolicy Bypass -File `"$target`""
+    $script:UI.Window.Close()
+}
+
 # --- Pestaña: Deshacer ------------------------------------------------------------------------
 function Update-UndoGrid {
     $t = New-Table @('Id', 'Fecha', 'Modulo', 'Descripcion', 'Estado')
@@ -4397,6 +4542,11 @@ function Start-RigWarden {
     $script:UI.BtnTempScan.Add_Click({ Invoke-Safe { Show-TempInfo } })
     $script:UI.BtnTempClean.Add_Click({ Invoke-Safe { Start-TempClean } })
     Invoke-Safe { Update-CleanStatus }
+
+    # Aviso de versión nueva
+    $script:UI.BtnUpdateNotes.Add_Click({ Invoke-Safe { if ($script:UpdateInfo) { Start-Process $script:UpdateInfo.Url } } })
+    $script:UI.BtnUpdateNow.Add_Click({ Invoke-Safe { Start-SelfUpdate } })
+    $script:UI.Window.Add_ContentRendered({ Invoke-Safe { Start-UpdateCheck } })
 
     # Informe
     $script:UI.BtnReport.Add_Click({ Invoke-Safe { Start-PcReport } })
