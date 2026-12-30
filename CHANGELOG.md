@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.7.2 · 30/12/2026
+
+- **Gaming > Estado del equipo:** cada recomendación lleva un botón que te lleva a donde se cambia: "Abrir Pantalla avanzada" para los hercios del monitor, "Abrir Almacenamiento" para un disco casi lleno, "Descargar el driver" a la página oficial de NVIDIA, AMD o Intel, y "Reiniciar y entrar en la BIOS" para activar EXPO/XMP, con una explicación de dónde está la opción en cada marca de placa base.
+
 ## 0.7.1 · 21/12/2026
 
 - **Gaming > Estado del equipo** (y el informe): avisa si algún otro disco interno está casi lleno, no solo el del sistema.

@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.7.1'
+$AppVersion = '0.7.2'
 # Repositorio oficial:
 # Rama "estable": solo cambia cuando se publica una versión que ha pasado las pruebas.
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/rigwarden/estable/RigWarden.ps1'
@@ -3200,7 +3200,7 @@ function Get-GamingChecks {
             $t = "Memoria RAM: $gb GB a $speed MHz"
             if ($model) { $t += " (modelo $model)" }
             $low = ($ddr5 -and $speed -le 4800) -or ((-not $ddr5) -and $speed -le 2666)
-            if ($low) { $r += [pscustomobject]@{ Ok = $false; Texto = $t; Consejo = 'Parece la velocidad básica. Si tu memoria es más rápida (mira el modelo o la caja: 3200, 3600, 6000 MHz...), activa el perfil EXPO, XMP o DOCP en la BIOS. Es una de las mayores mejoras posibles, sobre todo con procesadores Ryzen.' } }
+            if ($low) { $r += [pscustomobject]@{ Ok = $false; Accion = @{ Tipo = 'bios'; Texto = 'Reiniciar y entrar en la BIOS' }; Texto = $t; Consejo = 'Parece la velocidad básica. Si tu memoria es más rápida (mira el modelo o la caja: 3200, 3600, 6000 MHz...), activa el perfil EXPO, XMP o DOCP en la BIOS. Es una de las mayores mejoras posibles, sobre todo con procesadores Ryzen.' } }
             else { $r += [pscustomobject]@{ Ok = $true; Texto = $t; Consejo = 'Funciona a una velocidad alta: el perfil EXPO/XMP parece activado.' } }
         }
     } catch { }
@@ -3218,14 +3218,14 @@ function Get-GamingChecks {
             if ($null -ne $days) { $t += " (de hace $days días)" }
             if ($isIgpu) {
                 $r += [pscustomobject]@{ Ok = $true; Texto = $t; Consejo = 'Es la gráfica que viene dentro del procesador. Como tienes una tarjeta gráfica aparte, los juegos usan esa otra; esta no influye en el rendimiento.' }
-            } elseif ($null -ne $days -and $days -gt 120) { $r += [pscustomobject]@{ Ok = $false; Texto = $t; Consejo = 'El driver tiene más de 4 meses. Actualízalo desde la NVIDIA App, AMD Software: Adrenalin o Intel Graphics: los drivers nuevos traen mejoras para los juegos recientes.' } }
+            } elseif ($null -ne $days -and $days -gt 120) { $r += [pscustomobject]@{ Ok = $false; Accion = @{ Uri = (Get-DriverUrl $g.Name); Texto = 'Descargar el driver' }; Texto = $t; Consejo = 'El driver tiene más de 4 meses. Actualízalo desde la NVIDIA App, AMD Software: Adrenalin o Intel Graphics: los drivers nuevos traen mejoras para los juegos recientes.' } }
             else { $r += [pscustomobject]@{ Ok = $true; Texto = $t; Consejo = 'El driver es reciente.' } }
             if ($g.CurrentRefreshRate) {
                 $hz = [int]$g.CurrentRefreshRate
                 $t2 = "Pantalla: $($g.CurrentHorizontalResolution) x $($g.CurrentVerticalResolution) a $hz Hz"
                 if ($isIgpu -and -not $script:IsLaptop) {
                     $r += [pscustomobject]@{ Ok = $false; Texto = "$t2 (conectada a la gráfica integrada)"; Consejo = 'Esta pantalla está enchufada a la placa base, no a la tarjeta gráfica. Así los juegos rinden mucho peor. Conecta el cable del monitor a las salidas de la tarjeta gráfica (las de la parte de abajo de la caja, en horizontal).' }
-                } elseif ($hz -le 60) { $r += [pscustomobject]@{ Ok = $false; Texto = $t2; Consejo = 'Si tu monitor es de 120, 144 Hz o más, Windows no lo está aprovechando. Ve a Configuración > Sistema > Pantalla > Pantalla avanzada y elige la frecuencia más alta. Usa un cable DisplayPort o HDMI 2.0 o superior.' } }
+                } elseif ($hz -le 60) { $r += [pscustomobject]@{ Ok = $false; Accion = @{ Uri = 'ms-settings:display-advanced'; Texto = 'Abrir Pantalla avanzada' }; Texto = $t2; Consejo = 'Si tu monitor es de 120, 144 Hz o más, Windows no lo está aprovechando. Ve a Configuración > Sistema > Pantalla > Pantalla avanzada y elige la frecuencia más alta. Usa un cable DisplayPort o HDMI 2.0 o superior.' } }
                 else { $r += [pscustomobject]@{ Ok = $true; Texto = $t2; Consejo = 'Frecuencia de pantalla alta.' } }
             }
         }
@@ -3236,7 +3236,7 @@ function Get-GamingChecks {
             $pct = [math]::Round($c.FreeSpace / $c.Size * 100)
             $free = [math]::Round($c.FreeSpace / 1GB)
             $t = "Disco del sistema ($($env:SystemDrive)): $free GB libres ($pct %)"
-            if ($pct -lt 15) { $r += [pscustomobject]@{ Ok = $false; Texto = $t; Consejo = 'Queda poco espacio: Windows y los juegos funcionan peor con menos de un 15 % libre. Mueve juegos a otro disco o borra lo que no uses.' } }
+            if ($pct -lt 15) { $r += [pscustomobject]@{ Ok = $false; Accion = @{ Uri = 'ms-settings:storagesense'; Texto = 'Abrir Almacenamiento' }; Texto = $t; Consejo = 'Queda poco espacio: Windows y los juegos funcionan peor con menos de un 15 % libre. Mueve juegos a otro disco o borra lo que no uses.' } }
             else { $r += [pscustomobject]@{ Ok = $true; Texto = $t; Consejo = 'Espacio suficiente.' } }
         }
     } catch { }
@@ -3247,11 +3247,37 @@ function Get-GamingChecks {
             $pct = [math]::Round($d.FreeSpace / $d.Size * 100)
             $free = [math]::Round($d.FreeSpace / 1GB)
             if ($pct -lt 5 -or $free -lt 10) {
-                $r += [pscustomobject]@{ Ok = $false; Texto = "Disco $($d.DeviceID) casi lleno: $free GB libres ($pct %)"; Consejo = 'Si tienes juegos o descargas en esta unidad, pueden fallar al actualizarse o al guardar. Libera espacio o mueve cosas a otro disco.' }
+                $r += [pscustomobject]@{ Ok = $false; Accion = @{ Uri = 'ms-settings:storagesense'; Texto = 'Abrir Almacenamiento' }; Texto = "Disco $($d.DeviceID) casi lleno: $free GB libres ($pct %)"; Consejo = 'Si tienes juegos o descargas en esta unidad, pueden fallar al actualizarse o al guardar. Libera espacio o mueve cosas a otro disco.' }
             }
         }
     } catch { }
     return $r
+}
+
+function Get-DriverUrl([string]$GpuName) {
+    # Página oficial de drivers de cada marca.
+    if ($GpuName -match 'NVIDIA') { return 'https://www.nvidia.com/es-es/software/nvidia-app/' }
+    if ($GpuName -match 'AMD|Radeon') { return 'https://www.amd.com/es/support/download/drivers.html' }
+    if ($GpuName -match 'Intel') { return 'https://www.intel.es/content/www/es/es/support/detect.html' }
+    return 'ms-settings:windowsupdate'
+}
+
+function Invoke-CheckAction($Accion) {
+    if ($Accion.Tipo -eq 'bios') {
+        $msg = "El PC se reiniciará en 10 segundos y entrará directamente en la BIOS. Guarda antes lo que tengas abierto.`n`n" +
+               "En la BIOS busca el perfil de la memoria y actívalo:`n" +
+               "  - ASUS: Ai Tweaker > Ai Overclock Tuner > EXPO o XMP (o pulsa F7 si estás en el modo sencillo).`n" +
+               "  - MSI: OC > A-XMP o EXPO (o el botón XMP/EXPO de la pantalla principal).`n" +
+               "  - Gigabyte: Tweaker > Extreme Memory Profile (X.M.P.).`n" +
+               "  - ASRock: OC Tweaker > DRAM Profile Configuration.`n" +
+               "Después guarda con F10 y el PC arrancará normal. Si algo va mal, la BIOS suele volver sola a los valores anteriores.`n`n¿Reiniciar ahora?"
+        if (-not (Ask-YesNo $msg)) { return }
+        $p = Start-Process -FilePath 'shutdown.exe' -ArgumentList '/r', '/fw', '/t', '10' -WindowStyle Hidden -Wait -PassThru
+        if ($p.ExitCode -ne 0) { Show-Info 'Este PC no permite entrar en la BIOS desde Windows. Reinícialo y pulsa la tecla Supr (o F2) nada más encenderse.' }
+        else { Show-Info 'Reiniciando en 10 segundos. Si te arrepientes, escribe "shutdown /a" en Ejecutar (Windows + R) para cancelarlo.' }
+        return
+    }
+    if ($Accion.Uri) { Start-Process $Accion.Uri }
 }
 
 function Show-GamingChecks {
@@ -3299,6 +3325,16 @@ function Show-GamingChecks {
         $a.Foreground = New-Brush $script:Colors.Muted
         $a.Margin = [System.Windows.Thickness]::new(0, 2, 0, 0)
         [void]$sp.Children.Add($a)
+        if ($c.Accion -and -not $c.Ok) {
+            $btn = New-Object System.Windows.Controls.Button
+            $btn.Content = $c.Accion.Texto
+            $btn.HorizontalAlignment = 'Left'
+            $btn.Padding = [System.Windows.Thickness]::new(11, 3, 11, 4)
+            $btn.Margin = [System.Windows.Thickness]::new(0, 8, 0, 0)
+            $btn.Tag = $c.Accion
+            $btn.Add_Click({ param($s, $e) $acc = $s.Tag; Invoke-Safe { Invoke-CheckAction $acc } })
+            [void]$sp.Children.Add($btn)
+        }
         [void]$g.Children.Add($sp)
         $pill = New-Pill
         $pill.Margin = [System.Windows.Thickness]::new(12, 2, 0, 0)
