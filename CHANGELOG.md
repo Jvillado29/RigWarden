@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.8.1 · 30/12/2026
+
+- **Programas:** el botón "Comprobar instalados y actualizaciones" mira también si hay versiones nuevas. Los programas que la tienen muestran "Actualización disponible (de X a Y)" y un botón **Actualizar** para actualizar solo ese programa. Abajo se indica cuántos programas del PC tienen actualización en total, por si quieres usar "Actualizar todos mis programas".
+
 ## 0.8.0 · 30/12/2026
 
 - **Aviso de versión nueva:** al abrirse, RigWarden pregunta a GitHub cuál es la última versión publicada. Si hay una más nueva, aparece un aviso arriba con "Ver novedades" y "Actualizar ahora". Si lo abriste desde un archivo, lo sustituye por el nuevo (guardando el anterior como copia) y se vuelve a abrir. No se envía ningún dato tuyo.

@@ -86,6 +86,25 @@ Test-That ($rel -and $rel.Version -match '^\d+\.\d+\.\d+$' -and $rel.Url) 'Consu
 $wu = Get-WindowsUpdateStatus
 Test-That ($null -ne $wu -and $null -ne $wu.Dias) 'Lee cuándo se instaló la última actualización de Windows' "días: $($wu.Dias); reinicio pendiente: $($wu.Reinicio)"
 
+Write-Section 'Actualizaciones de programas (winget)'
+$ell = [char]0x2026
+$tabla = @(
+    "   - `r   \ `r",
+    'Nombre                                  Id                               Versión       Disponible    Origen',
+    '------------------------------------------------------------------------------------------------------------',
+    'Discord                                 Discord.Discord                  1.0.9175      1.0.9176      winget',
+    'Mozilla Firefox (x64 es-ES)             Mozilla.Firefox.es-ES            133.0         134.0.1       winget',
+    ('Epic Games Launcher                     EpicGames.EpicGamesLaunch' + $ell + '       1.3.80.0      1.3.93.0      winget'),
+    '3 actualizaciones disponibles.'
+)
+$up = @(ConvertFrom-WingetTable $tabla)
+Test-That ($up.Count -eq 3 -and $up[1].Id -eq 'Mozilla.Firefox.es-ES' -and $up[1].Disponible -eq '134.0.1') 'Lee la tabla de actualizaciones de winget (en español, con tildes)' (($up | ForEach-Object { "$($_.Id) $($_.Disponible)" }) -join '; ')
+$script:AllUpgrades = $up
+$epic = Find-AppUpgrade ([pscustomobject]@{ Id = 'EpicGames.EpicGamesLauncher' })
+Test-That ($epic -and $epic.Disponible -eq '1.3.93.0') 'Reconoce los identificadores que winget recorta'
+Test-That (-not (Find-AppUpgrade ([pscustomobject]@{ Id = 'VideoLAN.VLC' }))) 'No marca actualización en un programa que no la tiene'
+$script:AllUpgrades = @()
+
 Write-Section 'Archivo hosts'
 $h = Get-HostsAnalysis @('# comentario', '127.0.0.1 localhost', '0.0.0.0 ic.adobe.io', '192.168.1.20 nas.local', '203.0.113.5 www.mibanco.es', '0.0.0.0 wdcp.microsoft.com')
 Test-That ($h.Bloqueos -eq 2 -and $h.Adobe -eq 1) 'Cuenta los bloqueos y los de Adobe'

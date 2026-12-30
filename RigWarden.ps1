@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.8.0'
+$AppVersion = '0.8.1'
 # Repositorio oficial:
 # Rama "estable": solo cambia cuando se publica una versión que ha pasado las pruebas.
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/RigWarden/estable/RigWarden.ps1'
@@ -1549,7 +1549,7 @@ $script:Xaml = @'
             <Button x:Name="BtnAppsInstall" Style="{StaticResource Primary}" Content="Instalar seleccionados"/>
             <Button x:Name="BtnAppsRecommended" Content="Marcar la selección recomendada" ToolTip="Marca una selección básica para un PC de juegos: Firefox, Steam, Epic, Discord, HWiNFO, VLC, 7-Zip y Bitwarden."/>
             <Button x:Name="BtnAppsClear" Content="Desmarcar todo"/>
-            <Button x:Name="BtnAppsCheck" Tag="scan" Content="Comprobar qué tengo instalado"/>
+            <Button x:Name="BtnAppsCheck" Tag="scan" Content="Comprobar instalados y actualizaciones"/>
             <Button x:Name="BtnAppsUpgrade" Content="Actualizar todos mis programas"/>
             <TextBlock x:Name="TxtAppsCount" Margin="8,6,0,8" FontWeight="SemiBold"/>
           </WrapPanel>
@@ -1660,7 +1660,7 @@ function Get-IntroTexts {
         Clean = 'Quita lo que Windows trae y casi nadie usa: apps preinstaladas, anuncios del menú Inicio y de la pantalla de bloqueo, y la recopilación de datos. Pulsa "Limpieza recomendada" para hacerlo de una vez, o marca solo lo que quieras. Cada opción explica qué hace, y todo se puede deshacer desde la pestaña Deshacer.'
         Game  = 'Ajustes de Windows que mejoran la experiencia de juego. Pulsa "Optimizar automáticamente" para activar de una vez todos los recomendados, o marca solo los que quieras. Cada tarjeta explica qué hace y cuánto mejora, y todo se puede deshacer desde la pestaña Deshacer. Arriba verás si la RAM, el driver de la gráfica o la pantalla están rindiendo al máximo: eso no se cambia desde Windows, pero te explicamos cómo hacerlo.'
         Report = 'Crea un resumen de tu PC en una página que se abre en el navegador: los componentes y la versión de Windows, el estado de seguridad, lo que arranca solo y lo que conviene revisar, el estado para jugar y los ajustes que ha hecho RigWarden. Sirve para guardarlo o para mandárselo a alguien que te esté ayudando. Se guarda en tu Escritorio y no se envía a ningún sitio.'
-        Apps  = 'Instala de una vez los programas que suele necesitar un PC recién estrenado: navegadores, tiendas de juegos, Discord... Marca los que quieras (cada uno explica para qué sirve) y pulsa "Instalar seleccionados". Se descargan de su fuente oficial a través de winget, el instalador de programas de Microsoft. Pulsa "Comprobar qué tengo instalado" para ver cuáles tienes ya.'
+        Apps  = 'Instala de una vez los programas que suele necesitar un PC recién estrenado: navegadores, tiendas de juegos, Discord... Marca los que quieras (cada uno explica para qué sirve) y pulsa "Instalar seleccionados". Se descargan de su fuente oficial a través de winget, el instalador de programas de Microsoft. Pulsa "Comprobar instalados y actualizaciones" para ver cuáles tienes ya y cuáles tienen una versión nueva.'
         Undo  = 'Cada cambio que haces con esta herramienta queda apuntado aquí junto con una copia de seguridad, para poder deshacerlo. Además, puedes crear un punto de restauración de Windows: una "foto" del sistema a la que volver si algo sale mal.'
     }
 }
@@ -2436,6 +2436,95 @@ function Start-ScriptWindow([string]$Prefix, [string]$Content) {
     Start-Process powershell.exe -ArgumentList ('-NoProfile -ExecutionPolicy Bypass -File "' + $file + '"')
 }
 
+function ConvertFrom-WingetTable([string[]]$Lines) {
+    # Lee la tabla de texto de "winget upgrade" (en cualquier idioma). Las columnas se sacan de las
+    # posiciones de los títulos de la línea que hay encima de la fila de guiones.
+    $rows = New-Object 'System.Collections.Generic.List[object]'
+    $clean = @()
+    foreach ($l in $Lines) {
+        $x = "$l"
+        $i = $x.LastIndexOf([char]13)
+        if ($i -ge 0) { $x = $x.Substring($i + 1) }
+        $clean += $x.TrimEnd()
+    }
+    $idPattern = '^[\w.+\-]+' + [char]0x2026 + '?$'
+    for ($k = 1; $k -lt $clean.Count; $k++) {
+        if ($clean[$k] -notmatch '^-{10,}$') { continue }
+        $hdr = $clean[$k - 1]
+        $starts = @([regex]::Matches($hdr, '\S+') | ForEach-Object { $_.Index })
+        if ($starts.Count -lt 4) { continue }
+        for ($j = $k + 1; $j -lt $clean.Count; $j++) {
+            $line = $clean[$j]
+            if (-not $line -or $line -match '^-{10,}$') { break }
+            $cols = @()
+            for ($c = 0; $c -lt $starts.Count; $c++) {
+                $a = $starts[$c]
+                if ($a -ge $line.Length) { $cols += ''; continue }
+                if ($c + 1 -lt $starts.Count) { $b = [Math]::Min($starts[$c + 1], $line.Length) } else { $b = $line.Length }
+                $cols += $line.Substring($a, $b - $a).Trim()
+            }
+            $id = $cols[1]
+            if ($id -notmatch $idPattern -or -not $cols[2] -or -not $cols[3]) { continue }
+            $rows.Add([pscustomobject]@{ Nombre = $cols[0]; Id = $id; Version = $cols[2]; Disponible = $cols[3] })
+        }
+    }
+    return $rows.ToArray()
+}
+
+function Get-WingetUpgrades([string]$Winget) {
+    # winget escribe en UTF-8: se lee así para que las tildes no descoloquen las columnas.
+    $prev = [Console]::OutputEncoding
+    $out = @()
+    try {
+        [Console]::OutputEncoding = [Text.Encoding]::UTF8
+        $out = @(& $Winget upgrade --include-unknown --accept-source-agreements 2>&1 | ForEach-Object { "$_" })
+    } catch { $out = @() }
+    finally { try { [Console]::OutputEncoding = $prev } catch { } }
+    return @(ConvertFrom-WingetTable $out)
+}
+
+function Find-AppUpgrade($App) {
+    # Busca la actualización de un programa del catálogo (winget recorta los identificadores largos con puntos suspensivos).
+    $ell = [char]0x2026
+    foreach ($u in @($script:AllUpgrades)) {
+        if (-not $u) { continue }
+        if ($u.Id -eq $App.Id) { return $u }
+        if ($u.Id.EndsWith([string]$ell) -and $App.Id.StartsWith($u.Id.TrimEnd($ell), [StringComparison]::OrdinalIgnoreCase)) { return $u }
+    }
+    return $null
+}
+
+function New-UpgradeOneScriptText([string]$Winget, $App) {
+    $head = '$host.UI.RawUI.WindowTitle = ' + (ConvertTo-PsLiteral ('RigWarden - Actualizando ' + $App.Nombre)) + "`r`n" + '$winget = ' + (ConvertTo-PsLiteral $Winget) + "`r`n" +
+            '$id = ' + (ConvertTo-PsLiteral $App.Id) + "`r`n" + '$src = ' + (ConvertTo-PsLiteral $App.Source) + "`r`n" + '$name = ' + (ConvertTo-PsLiteral $App.Nombre) + "`r`n"
+    return $head + @'
+Write-Host ('RigWarden - Actualizando ' + $name) -ForegroundColor Cyan
+Write-Host 'No cierres esta ventana hasta que termine.' -ForegroundColor Yellow
+Write-Host ''
+& $winget upgrade --id $id --exact --source $src --accept-package-agreements --accept-source-agreements --silent
+$code = $LASTEXITCODE
+Write-Host ''
+if ($code -eq 0) { Write-Host ($name + ' se ha actualizado.') -ForegroundColor Green }
+elseif ($code -eq -1978335189) { Write-Host ($name + ' ya estaba en la última versión.') -ForegroundColor Green }
+else { Write-Host ('No se ha podido actualizar (código de error ' + $code + '). Si el programa está abierto, ciérralo y vuelve a intentarlo.') -ForegroundColor Red }
+Read-Host 'Pulsa Enter para cerrar esta ventana'
+'@
+}
+
+function Start-AppUpgradeOne($App) {
+    $w = Get-Winget
+    if (-not $w) { return }
+    $u = Find-AppUpgrade $App
+    $msg = "Se actualizará $($App.Nombre)"
+    if ($u) { $msg += " de la versión $($u.Version) a la $($u.Disponible)" }
+    $msg += ".`n`nSe abrirá una ventana con el progreso. Si el programa está abierto, ciérralo antes.`n`n¿Continuar?"
+    if (-not (Ask-YesNo $msg)) { return }
+    Start-ScriptWindow 'actualizar' (New-UpgradeOneScriptText $w $App)
+    Add-ChangeLog 'Programas' "Actualización de $($App.Nombre) lanzada" 'Info' @{}
+    Update-UndoGrid
+    $script:UI.TxtStatus.Text = "Actualizando $($App.Nombre) en otra ventana. Cuando termine, pulsa ""Comprobar instalados y actualizaciones""."
+}
+
 function Get-InstalledAppIds([string]$Winget) {
     $set = [System.Collections.Generic.HashSet[string]]::new([System.StringComparer]::OrdinalIgnoreCase)
     $tmp = Join-Path $env:TEMP ('rigwarden-programas-' + (Get-Timestamp) + '.json')
@@ -2851,6 +2940,7 @@ function Build-AppsPanel {
     $script:AppChecks = @{}
     $script:AppStatus = @{}
     $script:AppTiles = @{}
+    $script:AppActions = @{}
     $first = $true
     foreach ($cat in $script:AppCategories) {
         $hdr = New-SectionHeader $cat.Nombre $cat.Desc $script:CategoryGlyph[$cat.Id]
@@ -2865,6 +2955,11 @@ function Build-AppsPanel {
             $script:AppChecks[$app.Id] = $c.Check
             $script:AppStatus[$app.Id] = $c.Pill
             $script:AppTiles[$app.Id] = $c.Tile
+            $c.Action.Content = 'Actualizar'
+            $c.Action.ToolTip = 'Instala la versión nueva de este programa.'
+            $c.Action.Tag = $app
+            $c.Action.Add_Click({ param($s, $e) $ap = $s.Tag; Invoke-Safe { Start-AppUpgradeOne $ap } })
+            $script:AppActions[$app.Id] = $c.Action
         }
         [void]$panel.Children.Add($wrap)
     }
@@ -2948,11 +3043,20 @@ function Update-AppsInstalledView {
     foreach ($a in $script:AppCatalog) {
         if (Test-AppInstalled $a) {
             $n++
-            Set-Pill $script:AppStatus[$a.Id] 'ok' 'Ya instalado'
+            $u = Find-AppUpgrade $a
+            $act = $script:AppActions[$a.Id]
+            if ($u) {
+                Set-Pill $script:AppStatus[$a.Id] 'warn' "Actualización disponible (de $($u.Version) a $($u.Disponible))"
+                if ($act) { $act.Visibility = 'Visible' }
+            } else {
+                Set-Pill $script:AppStatus[$a.Id] 'ok' 'Ya instalado'
+                if ($act) { $act.Visibility = 'Collapsed' }
+            }
             $script:AppChecks[$a.Id].IsChecked = $false
             Set-AppTileIcon $a
         } else {
             $script:AppStatus[$a.Id].Visibility = [System.Windows.Visibility]::Collapsed
+            if ($script:AppActions[$a.Id]) { $script:AppActions[$a.Id].Visibility = 'Collapsed' }
         }
     }
     Update-AppCount
@@ -3007,6 +3111,8 @@ $script:TweakActions = @{}
 $script:LocalArpEntries = @()
 $script:LocalAppxPaths = @{}
 $script:AppTiles = @{}
+$script:AppActions = @{}
+$script:AllUpgrades = @()
 $script:LocalAppx = $null
 
 function Update-LocalAppInventory {
@@ -3061,14 +3167,26 @@ function Clear-AppSelection {
 function Start-AppsCheck {
     $w = Get-Winget
     if (-not $w) { return }
-    Start-Background 'Comprobando qué programas tienes instalados (puede tardar hasta un minuto)...' { param($w) Get-InstalledAppIds $w } {
+    Start-Background 'Comprobando qué programas tienes instalados y si hay actualizaciones (puede tardar hasta un minuto)...' {
+        param($w)
+        $ids = Get-InstalledAppIds $w
+        Set-Busy 'Buscando actualizaciones de los programas...'
+        [pscustomobject]@{ Ids = @($ids | ForEach-Object { $_ }); Upgrades = @(Get-WingetUpgrades $w) }
+    } {
         param($r)
+        $x0 = @($r)[0]
         $ids = New-Object 'System.Collections.Generic.List[string]'
-        foreach ($x in @($r)) { foreach ($y in @($x)) { if ($y) { $ids.Add([string]$y) } } }
+        foreach ($y in @($x0.Ids)) { if ($y) { $ids.Add([string]$y) } }
+        $script:AllUpgrades = @($x0.Upgrades)
         $script:InstalledApps = [System.Collections.Generic.HashSet[string]]::new([string[]]$ids.ToArray(), [System.StringComparer]::OrdinalIgnoreCase)
         Update-LocalAppInventory
         $n = Update-AppsInstalledView
-        Clear-Busy "Programas: tienes instalados $n de los $($script:AppCatalog.Count) del catálogo."
+        $nu = @($script:AppCatalog | Where-Object { (Test-AppInstalled $_) -and (Find-AppUpgrade $_) }).Count
+        $msg = "Programas: tienes instalados $n de los $($script:AppCatalog.Count) del catálogo"
+        if ($nu -gt 0) { $msg += "; $nu con actualización disponible" }
+        $all = @($script:AllUpgrades).Count
+        if ($all -gt 0) { $msg += ". En total, winget tiene actualizaciones para $all programa(s) del PC (botón ""Actualizar todos mis programas"")." } else { $msg += '. Todo está al día.' }
+        Clear-Busy $msg
     } @($w)
 }
 
@@ -3085,7 +3203,7 @@ function Start-AppsInstall {
     foreach ($a in $sel) { $script:AppChecks[$a.Id].IsChecked = $false }
     Update-AppCount
     Update-UndoGrid
-    $script:UI.TxtStatus.Text = 'Instalación en marcha en otra ventana. Cuando termine, pulsa "Comprobar qué tengo instalado".'
+    $script:UI.TxtStatus.Text = 'Instalación en marcha en otra ventana. Cuando termine, pulsa "Comprobar instalados y actualizaciones".'
 }
 
 function Start-AppsUpgrade {
