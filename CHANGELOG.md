@@ -1,5 +1,9 @@
 # Cambios
 
+## 0.8.2 · 31/12/2026
+
+- **Corregido:** "Actualizar ahora" decía "El archivo descargado no es RigWarden" aunque la descarga era correcta. La comprobación del archivo buscaba el texto equivocado. Si tienes la 0.8.0 o la 0.8.1, actualiza esta vez con el comando de instalación; a partir de la 0.8.2 el botón funciona.
+
 ## 0.8.1 · 30/12/2026
 
 - **Programas:** el botón "Comprobar instalados y actualizaciones" mira también si hay versiones nuevas. Los programas que la tienen muestran "Actualización disponible (de X a Y)" y un botón **Actualizar** para actualizar solo ese programa. Abajo se indica cuántos programas del PC tienen actualización en total, por si quieres usar "Actualizar todos mis programas".

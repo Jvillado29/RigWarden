@@ -81,6 +81,9 @@ Test-That ($tg -contains 'C:\Program Files\nodejs\npx.cmd') 'Lee las rutas con e
 
 Write-Section 'Versiones y Windows Update'
 Test-That ((Test-NewerVersion '0.10.0' '0.9.5') -and -not (Test-NewerVersion '0.7.2' '0.8.0') -and -not (Test-NewerVersion 'basura' '0.8.0')) 'Compara bien los números de versión'
+$sv = Get-ScriptVersion $code
+Test-That ($sv -eq $AppVersion) 'Reconoce la versión de un RigWarden.ps1 descargado' "leída: '$sv'; esperada: '$AppVersion'"
+Test-That (-not (Get-ScriptVersion '<html>404: Not Found</html>')) 'Rechaza una descarga que no es RigWarden'
 $rel = Get-LatestRelease
 Test-That ($rel -and $rel.Version -match '^\d+\.\d+\.\d+$' -and $rel.Url) 'Consulta en GitHub la última versión publicada' "$($rel.Version) $($rel.Url)"
 $wu = Get-WindowsUpdateStatus

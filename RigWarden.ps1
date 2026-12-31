@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.8.1'
+$AppVersion = '0.8.2'
 # Repositorio oficial:
 # Rama "estable": solo cambia cuando se publica una versión que ha pasado las pruebas.
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/RigWarden/estable/RigWarden.ps1'
@@ -4506,6 +4506,14 @@ function Test-UpdateCheck {
     }
 }
 
+function Get-ScriptVersion([string]$Text) {
+    # Número de versión de un RigWarden.ps1 descargado (vacío si no es RigWarden). El patrón va entre
+    # comillas simples para que PowerShell no sustituya $AppVersion por la versión que está abierta.
+    if ($Text -notmatch 'function Start-RigWarden') { return '' }
+    if ($Text -match '(?m)^\$AppVersion\s*=\s*''([0-9]+\.[0-9]+\.[0-9]+)''') { return $Matches[1] }
+    return ''
+}
+
 function Start-SelfUpdate {
     $u = $script:UpdateInfo
     if (-not $u) { return }
@@ -4523,11 +4531,11 @@ function Start-SelfUpdate {
     $tmp = $target + '.nuevo'
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
     Invoke-WebRequest -Uri $src -OutFile $tmp -UseBasicParsing -Headers @{ 'User-Agent' = 'RigWarden' } -ErrorAction Stop
-    $txt = [IO.File]::ReadAllText($tmp, [Text.Encoding]::UTF8)
-    if ($txt -notmatch "\$AppVersion = '([^']+)'") { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue; throw 'El archivo descargado no es RigWarden.' }
+    $newVer = Get-ScriptVersion ([IO.File]::ReadAllText($tmp, [Text.Encoding]::UTF8))
+    if (-not $newVer) { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue; throw 'El archivo descargado no es RigWarden.' }
     if (Test-Path -LiteralPath $target) { Copy-Item -LiteralPath $target -Destination ($target + '.anterior') -Force }
     Move-Item -LiteralPath $tmp -Destination $target -Force
-    Add-ChangeLog 'RigWarden' "Actualizado de la $AppVersion a la $($Matches[1])." 'Info' @{}
+    Add-ChangeLog 'RigWarden' "Actualizado de la $AppVersion a la $newVer." 'Info' @{}
     Start-Process powershell.exe -ArgumentList "-STA -NoProfile -ExecutionPolicy Bypass -File `"$target`""
     $script:UI.Window.Close()
 }
