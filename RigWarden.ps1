@@ -1640,6 +1640,9 @@ $script:Xaml = @'
     <Style TargetType="TextBox">
       <Setter Property="BorderBrush" Value="{DynamicResource C_Border}"/>
       <Setter Property="Background" Value="{DynamicResource C_Surface}"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Text}"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource C_Text}"/>
+      <Setter Property="SelectionBrush" Value="#0E9C78"/>
       <Setter Property="Padding" Value="6,4"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
@@ -1723,13 +1726,6 @@ $script:Xaml = @'
           </ControlTemplate>
         </Setter.Value>
       </Setter>
-    </Style>
-    <Style TargetType="TextBox">
-      <Setter Property="Background" Value="{DynamicResource C_Surface}"/>
-      <Setter Property="Foreground" Value="{DynamicResource C_Text}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource C_Border}"/>
-      <Setter Property="CaretBrush" Value="{DynamicResource C_Text}"/>
-      <Setter Property="SelectionBrush" Value="#0E9C78"/>
     </Style>
     <Style TargetType="ToolTip">
       <Setter Property="Background" Value="{DynamicResource C_Surface}"/>
