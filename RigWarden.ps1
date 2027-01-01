@@ -1733,9 +1733,66 @@ $script:Xaml = @'
       <Setter Property="BorderBrush" Value="{DynamicResource C_Border}"/>
       <Setter Property="Padding" Value="8,5"/>
     </Style>
+    <Style x:Key="ScrollPage" TargetType="RepeatButton">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="IsTabStop" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value><ControlTemplate TargetType="RepeatButton"><Border Background="Transparent"/></ControlTemplate></Setter.Value>
+      </Setter>
+    </Style>
+    <Style x:Key="ScrollThumb" TargetType="Thumb">
+      <Setter Property="Focusable" Value="False"/>
+      <Setter Property="IsTabStop" Value="False"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Thumb">
+            <Border x:Name="Bd" CornerRadius="4" Margin="3" Background="{DynamicResource C_ScrollThumb}"/>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_ScrollThumbHover}"/></Trigger>
+              <Trigger Property="IsDragging" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_ScrollThumbHover}"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style TargetType="ScrollBar">
-      <Setter Property="Background" Value="{DynamicResource C_Window}"/>
-      <Setter Property="BorderBrush" Value="{DynamicResource C_Window}"/>
+      <Setter Property="Background" Value="Transparent"/>
+      <Setter Property="Width" Value="12"/>
+      <Setter Property="MinWidth" Value="12"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="ScrollBar">
+            <Border Background="{TemplateBinding Background}">
+              <Track x:Name="PART_Track" IsDirectionReversed="True">
+                <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageUpCommand" Style="{StaticResource ScrollPage}"/></Track.DecreaseRepeatButton>
+                <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageDownCommand" Style="{StaticResource ScrollPage}"/></Track.IncreaseRepeatButton>
+                <Track.Thumb><Thumb Style="{StaticResource ScrollThumb}"/></Track.Thumb>
+              </Track>
+            </Border>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+      <Style.Triggers>
+        <Trigger Property="Orientation" Value="Horizontal">
+          <Setter Property="Width" Value="Auto"/>
+          <Setter Property="MinWidth" Value="0"/>
+          <Setter Property="Height" Value="12"/>
+          <Setter Property="MinHeight" Value="12"/>
+          <Setter Property="Template">
+            <Setter.Value>
+              <ControlTemplate TargetType="ScrollBar">
+                <Border Background="{TemplateBinding Background}">
+                  <Track x:Name="PART_Track" IsDirectionReversed="False">
+                    <Track.DecreaseRepeatButton><RepeatButton Command="ScrollBar.PageLeftCommand" Style="{StaticResource ScrollPage}"/></Track.DecreaseRepeatButton>
+                    <Track.IncreaseRepeatButton><RepeatButton Command="ScrollBar.PageRightCommand" Style="{StaticResource ScrollPage}"/></Track.IncreaseRepeatButton>
+                    <Track.Thumb><Thumb Style="{StaticResource ScrollThumb}"/></Track.Thumb>
+                  </Track>
+                </Border>
+              </ControlTemplate>
+            </Setter.Value>
+          </Setter>
+        </Trigger>
+      </Style.Triggers>
     </Style>
     <Style x:Key="SideLink" TargetType="Button">
       <Setter Property="Cursor" Value="Hand"/>
@@ -3333,7 +3390,7 @@ function Get-IconFont {
 # --- Tema claro y oscuro ----------------------------------------------------------------------
 # Cada color de la interfaz es un recurso con nombre (C_...). La ventana y las tarjetas lo usan de forma dinámica,
 # así que al cambiar de tema basta con sustituir los recursos y todo se redibuja al momento.
-$script:ThemeKeys = @('C_Window', 'C_Surface', 'C_Text', 'C_Muted', 'C_Faint', 'C_Border', 'C_Line', 'C_BorderHover', 'C_LineHover', 'C_Hover', 'C_Pressed', 'C_CheckBorder', 'C_GridLine', 'C_Header', 'C_RowSelected', 'C_BadSoft', 'C_WarnSoft', 'C_RestSoft', 'C_OkRow', 'C_InfoSoft', 'C_AccentSoft', 'C_AccentInk', 'C_AccentLine', 'C_Bad', 'C_DangerLine', 'C_DangerHover', 'C_DangerLineHover', 'C_CardSelected', 'C_Ok', 'C_OkSoft', 'C_Warn', 'C_Off', 'C_OffSoft', 'C_TileInk', 'C_TileSoft', 'C_Tile')
+$script:ThemeKeys = @('C_Window', 'C_Surface', 'C_Text', 'C_Muted', 'C_Faint', 'C_Border', 'C_Line', 'C_BorderHover', 'C_LineHover', 'C_Hover', 'C_Pressed', 'C_CheckBorder', 'C_GridLine', 'C_Header', 'C_RowSelected', 'C_BadSoft', 'C_WarnSoft', 'C_RestSoft', 'C_OkRow', 'C_InfoSoft', 'C_AccentSoft', 'C_AccentInk', 'C_AccentLine', 'C_Bad', 'C_DangerLine', 'C_DangerHover', 'C_DangerLineHover', 'C_CardSelected', 'C_Ok', 'C_OkSoft', 'C_Warn', 'C_Off', 'C_OffSoft', 'C_TileInk', 'C_TileSoft', 'C_Tile', 'C_ScrollThumb', 'C_ScrollThumbHover')
 $script:Themes = @{
     Light = @{
         C_Window = '#EDF1F4'; C_Surface = '#FFFFFF'; C_Text = '#17212B'; C_Muted = '#5A6876'
@@ -3345,10 +3402,11 @@ $script:Themes = @{
         C_DangerLine = '#E3AEB3'; C_DangerHover = '#FCEDEE'; C_DangerLineHover = '#C9707A'; C_CardSelected = '#F3FBF8'
         C_Ok = '#19703F'; C_OkSoft = '#E3F4EB'; C_Warn = '#9A5B00'; C_Off = '#5D6874'
         C_OffSoft = '#EEF1F4'; C_TileInk = '#2C4A63'; C_TileSoft = '#E8EEF3'; C_Tile = '#F2F5F7'
+        C_ScrollThumb = '#C2CBD3'; C_ScrollThumbHover = '#9FAEBB'
     }
     Dark = @{
         C_Window = '#11181E'; C_Surface = '#1A232B'; C_Text = '#E3E9EE'; C_Muted = '#9DABB8'
-        C_Faint = '#717F8C'; C_Border = '#3C4A56'; C_Line = '#2D3A45'; C_BorderHover = '#5B6C7B'
+        C_Faint = '#8A97A3'; C_Border = '#3C4A56'; C_Line = '#2D3A45'; C_BorderHover = '#5B6C7B'
         C_LineHover = '#53636F'; C_Hover = '#232E38'; C_Pressed = '#2C3843'; C_CheckBorder = '#73818E'
         C_GridLine = '#25313B'; C_Header = '#1F2933'; C_RowSelected = '#1B4A3D'; C_BadSoft = '#4B2428'
         C_WarnSoft = '#47381C'; C_RestSoft = '#242D36'; C_OkRow = '#1C3A2B'; C_InfoSoft = '#1C2C42'
@@ -3356,6 +3414,7 @@ $script:Themes = @{
         C_DangerLine = '#7D3D44'; C_DangerHover = '#3B2328'; C_DangerLineHover = '#A6535C'; C_CardSelected = '#16302A'
         C_Ok = '#5CCB8D'; C_OkSoft = '#1C3A2B'; C_Warn = '#F0B55C'; C_Off = '#8F9BA7'
         C_OffSoft = '#27313B'; C_TileInk = '#A9C5DB'; C_TileSoft = '#223140'; C_Tile = '#2A3540'
+        C_ScrollThumb = '#3E4C58'; C_ScrollThumbHover = '#5B6C7B'
     }
 }
 $script:ThemeMode = 'sistema'
