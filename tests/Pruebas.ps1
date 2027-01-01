@@ -119,17 +119,17 @@ $evs = @(
     [pscustomobject]@{ Id = 103; Fecha = $d0.AddDays(-5); Datos = @{ Name = 'Spooler'; FriendlyName = 'Cola de impresión'; DegradationTime = '2500' } },
     [pscustomobject]@{ Id = 102; Fecha = $d0.AddDays(-5); Datos = @{ Name = 'C:\Windows\System32\drivers\x.sys'; FriendlyName = ''; DegradationTime = '200' } }
 )
-$bp = ConvertFrom-BootEvents $evs
-Test-That (@($bp.Arranques).Count -eq 2 -and $bp.Arranques[0].Segundos -eq 42) 'Se leen los arranques y se descartan los imposibles'
-Test-That (@($bp.Lentos).Count -eq 2 -and $bp.Lentos[0].Nombre -eq 'Discord' -and $bp.Lentos[0].Veces -eq 2 -and $bp.Lentos[0].Media -eq 5) 'Lo que retrasa el arranque se agrupa y se ignoran retrasos mínimos'
+$bootP = ConvertFrom-BootEvents $evs
+Test-That (@($bootP.Arranques).Count -eq 2 -and $bootP.Arranques[0].Segundos -eq 42) 'Se leen los arranques y se descartan los imposibles'
+Test-That (@($bootP.Lentos).Count -eq 2 -and $bootP.Lentos[0].Nombre -eq 'Discord' -and $bootP.Lentos[0].Veces -eq 2 -and $bootP.Lentos[0].Media -eq 5) 'Lo que retrasa el arranque se agrupa y se ignoran retrasos mínimos'
 Test-That ((Get-BootRating 30) -eq 'rápido' -and (Get-BootRating 70) -eq 'normal' -and (Get-BootRating 200) -eq 'lento') 'Valoración del tiempo de arranque'
 Test-That ((Format-Seconds 42) -eq '42 s' -and (Format-Seconds 125) -eq '2 min 05 s') 'Formato de los segundos'
-$script:BootData = [pscustomobject]@{ Lentos = @($bp.Lentos) }
+$script:BootData = [pscustomobject]@{ Lentos = @($bootP.Lentos) }
 $de = Get-BootDelayFor ([pscustomobject]@{ Nombre = 'Discord'; Ruta = 'C:\Users\x\AppData\Local\Discord\app-1.0\Discord.exe' })
 Test-That ($de -and $de.Media -eq 5) 'Un elemento de inicio automático se relaciona con su retraso en el arranque'
 $script:BootData = $null
 $real = Get-BootPerformance 30
-Test-That ($real -and -not $real.Error) "Se lee el registro de arranques de Windows ($(@($real.Arranques).Count) arranques, $(@($real.Lentos).Count) retrasos)" "$($real.Error)"
+Test-That ($real -and -not $real.Error) "Se lee el registro (o se detecta que no existe: $($real.SinRegistro)) de arranques de Windows ($(@($real.Arranques).Count) arranques, $(@($real.Lentos).Count) retrasos)" "$($real.Error)"
 
 Write-Section 'Red: evaluación de riesgos'
 $norm = [pscustomobject]@{ Nivel = 'Normal'; Motivos = @(); Sig = [pscustomobject]@{ Estado = 'Firmado'; Existe = $true } }
@@ -331,7 +331,7 @@ if ($window) {
         $script:BootData = $res.Arranque
         Show-BootInfo
         $text = (@($script:UI.TxtAutoBoot.Inlines) | ForEach-Object { $_.Text }) -join ''
-        $script:BootData = [pscustomobject]@{ Arranques = @($bp.Arranques); Ultimo = $bp.Arranques[0]; Media = 50; Lentos = @($bp.Lentos); InicioRapido = $true; EncendidoDesde = (Get-Date).AddDays(-12); Dias = 30; Error = '' }
+        $script:BootData = [pscustomobject]@{ Arranques = @($bootP.Arranques); Ultimo = $bootP.Arranques[0]; Media = 50; Lentos = @($bootP.Lentos); InicioRapido = $true; EncendidoDesde = (Get-Date).AddDays(-12); Dias = 30; Error = '' }
         Show-BootInfo
         $text2 = (@($script:UI.TxtAutoBoot.Inlines) | ForEach-Object { $_.Text }) -join ''
         if ($text2 -notmatch 'Discord' -or $text2 -notmatch '12 días' -or $text2 -notmatch 'normal') { $err = "texto de ejemplo incompleto: $text2" }

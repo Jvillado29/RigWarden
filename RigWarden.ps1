@@ -2551,13 +2551,16 @@ function Get-BootRating([double]$Seconds) {
 }
 
 function Get-BootPerformance([int]$Days = 30) {
-    $events = @(); $err = ''
+    $events = @(); $err = ''; $noLog = $false
     try {
         $raw = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 100, 101, 102, 103, 109; StartTime = (Get-Date).AddDays(-$Days) } -ErrorAction Stop)
         foreach ($r in $raw) { $events += [pscustomobject]@{ Id = $r.Id; Fecha = $r.TimeCreated; Datos = (Get-BootEventData $r) } }
     } catch {
         # "No hay eventos" no es un error: simplemente no se ha reiniciado del todo en ese tiempo.
-        if ("$($_.FullyQualifiedErrorId)" -notlike 'NoMatchingEventsFound*') { $err = $_.Exception.Message }
+        # Algunas ediciones de Windows (Server, o con el registro desactivado) no lo tienen: no es un fallo.
+        $fq = "$($_.FullyQualifiedErrorId)"
+        if ($fq -like 'NoMatchingLogsFound*') { $noLog = $true }
+        elseif ($fq -notlike 'NoMatchingEventsFound*') { $err = $_.Exception.Message }
     }
     $p = ConvertFrom-BootEvents $events
     $fast = $false
@@ -2567,7 +2570,7 @@ function Get-BootPerformance([int]$Days = 30) {
     $boots = @($p.Arranques)
     $avg = 0; if ($boots.Count -gt 0) { $avg = [math]::Round((($boots | Measure-Object Segundos -Average).Average), 1) }
     $last = $null; if ($boots.Count -gt 0) { $last = $boots[0] }
-    return [pscustomobject]@{ Arranques = $boots; Ultimo = $last; Media = $avg; Lentos = @($p.Lentos); InicioRapido = $fast; EncendidoDesde = $since; Dias = $Days; Error = $err }
+    return [pscustomobject]@{ Arranques = $boots; Ultimo = $last; Media = $avg; Lentos = @($p.Lentos); InicioRapido = $fast; EncendidoDesde = $since; Dias = $Days; SinRegistro = $noLog; Error = $err }
 }
 
 function Format-Seconds([double]$Seconds) {
@@ -2580,6 +2583,7 @@ function Get-BootSummaryText($B) {
     # Una línea para el informe del PC.
     if (-not $B) { return '' }
     if ($B.Error) { return 'No se ha podido leer' }
+    if ($B.SinRegistro) { return 'Este Windows no guarda el registro de tiempos de arranque' }
     if (-not $B.Ultimo) { return "Sin arranques completos apuntados en los últimos $($B.Dias) días" }
     return "Último: $(Format-Seconds $B.Ultimo.Segundos) ($($B.Ultimo.Fecha.ToString('dd/MM/yyyy'))); media de $(@($B.Arranques).Count) arranques: $(Format-Seconds $B.Media) ($(Get-BootRating $B.Media))"
 }
@@ -2605,6 +2609,8 @@ function Show-BootInfo {
     $seg += S-B 'Arranque de Windows: '
     if ($b.Error) {
         $seg += S-N "no se ha podido leer el registro de arranques de Windows ($($b.Error))."
+    } elseif ($b.SinRegistro) {
+        $seg += S-N 'este Windows no tiene activado el registro donde apunta cuánto tarda en arrancar, así que no se puede mostrar.'
     } elseif (-not $b.Ultimo) {
         $seg += S-N "Windows no ha apuntado ningún arranque completo en los últimos $($b.Dias) días."
         if ($b.InicioRapido) { $seg += S-N ' Es normal si solo apagas y enciendes: con el inicio rápido activado, Windows no arranca de cero y estos tiempos solo se apuntan al reiniciar.' }
