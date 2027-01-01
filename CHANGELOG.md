@@ -11,6 +11,8 @@ Nueva pestaña **Red**:
 - Acciones: bloquear un programa en el firewall, desactivar o borrar una regla (todo se deshace desde Deshacer), finalizar el proceso, comprobar el archivo o la IP de destino en VirusTotal.
 - Resumen arriba con el estado del firewall, el archivo hosts y el proxy.
 
+Corregido: los análisis en segundo plano podían fallar si Windows ya tenía cargados algunos de sus módulos (firewall, Defender) antes de empezar.
+
 ## 0.8.2 · 31/12/2026
 
 - **Corregido:** "Actualizar ahora" decía "El archivo descargado no es RigWarden" aunque la descarga era correcta. La comprobación del archivo buscaba el texto equivocado. Si tienes la 0.8.0 o la 0.8.1, actualiza esta vez con el comando de instalación; a partir de la 0.8.2 el botón funciona.
