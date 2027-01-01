@@ -417,6 +417,36 @@ if ($window) {
     $d = $script:NetData
     Test-That ((-not $err) -and $d -and @($d.Resumen).Count -gt 0) "Red: análisis ($(@($d.Conexiones).Count) conexiones, $(@($d.Puertos).Count) puertos, $(@($d.Reglas).Count) reglas)" $err
 
+    # Capturas de la ventana en los dos temas (solo si el flujo de pruebas pide guardarlas).
+    if ($env:RIGWARDEN_CAPTURAS) {
+        $err = ''; $made = 0
+        try {
+            New-Item -ItemType Directory -Path $env:RIGWARDEN_CAPTURAS -Force | Out-Null
+            $root = $script:UI.Window.Content
+            Set-Color $root 'Background' 'C_Window'
+            foreach ($th in @('claro', 'oscuro')) {
+                Set-Theme $th
+                foreach ($tabName in @('Inicio automático', 'Red', 'Gaming', 'Programas', 'Ayuda')) {
+                    $ti = @($script:UI.Tabs.Items | Where-Object { "$($_.Header)" -eq $tabName })[0]
+                    if (-not $ti) { continue }
+                    $script:UI.Tabs.SelectedItem = $ti
+                    $sz = New-Object System.Windows.Size(1360, 860)
+                    $root.Measure($sz); $root.Arrange((New-Object System.Windows.Rect(0, 0, 1360, 860))); $root.UpdateLayout()
+                    $script:UI.Window.Dispatcher.Invoke([Action] {}, [System.Windows.Threading.DispatcherPriority]::Background)
+                    $root.UpdateLayout()
+                    $bmp = New-Object System.Windows.Media.Imaging.RenderTargetBitmap(1360, 860, 96, 96, [System.Windows.Media.PixelFormats]::Pbgra32)
+                    $bmp.Render($root)
+                    $enc = New-Object System.Windows.Media.Imaging.PngBitmapEncoder
+                    $enc.Frames.Add([System.Windows.Media.Imaging.BitmapFrame]::Create($bmp))
+                    $file = Join-Path $env:RIGWARDEN_CAPTURAS (($tabName -replace '[^\w]', '') + "-$th.png")
+                    $fs = [IO.File]::Create($file); $enc.Save($fs); $fs.Close(); $made++
+                }
+            }
+            Set-Theme 'claro'
+        } catch { $err = $_.Exception.Message }
+        Test-That (-not $err -and $made -gt 0) "Capturas de la ventana ($made)" $err
+    }
+
     # Informe del PC
     $err = ''; $html = ''; $txt = ''
     try {
