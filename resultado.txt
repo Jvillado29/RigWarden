@@ -1,0 +1,271 @@
+Commit: 16d1c31503bf30bb95606916e7bc5e63de4d7941
+Resultado: success
+Fecha: 2027-01-01 05:01 UTC
+
+**********************
+Windows PowerShell transcript start
+Start time: 20270101050002
+Username: runnervm8z2it\runneradmin
+RunAs User: runnervm8z2it\runneradmin
+Configuration Name: 
+Machine: runnervm8z2it (Microsoft Windows NT 10.0.26100.0)
+Host Application: C:\Windows\System32\WindowsPowerShell\v1.0\powershell.EXE -command . 'D:\a\_temp\c98e3e23-ad53-434e-8302-439302288031.ps1'
+Process ID: 9460
+PSVersion: 5.1.26100.34029
+PSEdition: Desktop
+PSCompatibleVersions: 1.0, 2.0, 3.0, 4.0, 5.0, 5.1.26100.34029
+BuildVersion: 10.0.26100.34029
+CLRVersion: 4.0.30319.42000
+WSManStackVersion: 3.0
+PSRemotingProtocolVersion: 2.3
+SerializationVersion: 1.1.0.1
+**********************
+
+== Carga del script ==
+  PowerShell 5.1.26100.34029 (Desktop)
+  OK     El script se carga sin errores de sintaxis
+  OK     Se prueba con Windows PowerShell 5.1
+
+== Registro de cambios ==
+  OK     Se guardan y se leen tres cambios por separado
+  OK     Cada cambio tiene su identificador
+  OK     El archivo se guarda sin envoltorios de PowerShell 5.1
+  OK     Un registro dañado (anidado) se repara al leerlo
+  OK     La lista de revisados se guarda y se lee
+
+== Detección de riesgos ==
+PS>TerminatingError(Get-Item): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Cannot find path 'C:\Windows\SystemHealth\Update\pythonw.exe' because it does not exist."
+  OK     Un script de Python escondido en la carpeta de Windows es sospechoso
+  OK     La tarea de Windows Hotpatch no es sospechosa
+  OK     Un programa firmado con una dirección de internet es normal
+PS>TerminatingError(Get-Item): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Cannot find path 'C:\Users\x\AppData\Roaming\upd\svc.exe' because it does not exist."
+  OK     Un programa sin firma en AppData que se conecta a una IP es sospechoso
+  OK     Lee las rutas con el carácter de escape de la consola (^)
+
+== Versiones y Windows Update ==
+  OK     Compara bien los números de versión
+  OK     Reconoce la versión de un RigWarden.ps1 descargado
+  OK     Rechaza una descarga que no es RigWarden
+  OK     Consulta en GitHub la última versión publicada
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property PauseUpdatesExpiryTime does not exist at path HKEY_LOCAL_MACHINE\SOFTWARE\Microsoft\WindowsUpdate\UX\Settings."
+  OK     Lee cuándo se instaló la última actualización de Windows
+
+== Actualizaciones de programas (winget) ==
+  OK     Lee la tabla de actualizaciones de winget (en español, con tildes)
+  OK     Reconoce los identificadores que winget recorta
+  OK     No marca actualización en un programa que no la tiene
+
+== Tiempo de arranque ==
+  OK     Se leen los arranques y se descartan los imposibles
+  OK     Lo que retrasa el arranque se agrupa y se ignoran retrasos mínimos
+  OK     Valoración del tiempo de arranque
+  OK     Formato de los segundos
+  OK     Un elemento de inicio automático se relaciona con su retraso en el arranque
+PS>TerminatingError(Get-WinEvent): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: There is not an event log on the localhost computer that matches "Microsoft-Windows-Diagnostics-Performance/Operational"."
+  OK     Se lee el registro (o se detecta que no existe: True) de arranques de Windows (0 arranques, 0 retrasos)
+
+== Red: evaluación de riesgos ==
+  OK     Una conexión al puerto de minería 3333 es sospechosa
+  OK     mshta.exe con conexión abierta es sospechoso
+  OK     PowerShell con conexión abierta se marca para revisar
+  OK     Un navegador conectado por HTTPS es normal
+  OK     El escritorio remoto abierto a la red se marca para revisar
+  OK     Un puerto normal de Windows no se marca
+  OK     Una regla que bloquea al antivirus es sospechosa
+  OK     Una regla de entrada para un programa en Temp es sospechosa
+  OK     Una regla de un programa firmado en AppData es normal
+  OK     Una regla de un programa que ya no existe se marca para revisar
+  OK     Una regla que abre todos los puertos se marca para revisar
+
+== Red: reglas del firewall (crear, desactivar, borrar y deshacer) ==
+  OK     Desactivar una regla y deshacerlo
+  OK     Borrar una regla y volver a crearla igual desde Deshacer
+    reglas vistas: 28;
+  OK     El análisis de red encuentra las reglas añadidas por programas
+  OK     Bloquear un programa en el firewall y quitarlo desde Deshacer
+
+== Archivo hosts ==
+  OK     Cuenta los bloqueos y los de Adobe
+  OK     Reconoce las direcciones de la red local
+  OK     Detecta la redirección a otro servidor
+  OK     Detecta el bloqueo de una web de seguridad
+
+== Envoltorios de servicio ==
+  OK     Lee qué programa arranca un envoltorio WinSW
+
+== Ajustes: aplicar y deshacer ==
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property AutoGameModeEnabled does not exist at path HKEY_CURRENT_USER\Software\Microsoft\GameBar."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property AllowAutoGameMode does not exist at path HKEY_CURRENT_USER\Software\Microsoft\GameBar."
+  --     gamemode: ya estaba aplicado en esta máquina
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property HwSchMode does not exist at path HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\GraphicsDrivers."
+  OK     hags: se aplica
+  OK     hags: sus cambios quedan apuntados
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property HwSchMode does not exist at path HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\GraphicsDrivers."
+  OK     hags: se deshace desde la tarjeta
+  OK     hags: no quedan cambios pendientes
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Cannot find path 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' because it does not exist."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Cannot find path 'HKCU:\Software\Microsoft\DirectX\UserGpuPreferences' because it does not exist."
+  OK     vrr: se aplica
+  OK     vrr: sus cambios quedan apuntados
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DirectXUserGlobalSettings does not exist at path HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences."
+  OK     vrr: se deshace desde la tarjeta
+  OK     vrr: no quedan cambios pendientes
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DirectXUserGlobalSettings does not exist at path HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DirectXUserGlobalSettings does not exist at path HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences."
+  OK     windowed: se aplica
+  OK     windowed: sus cambios quedan apuntados
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DirectXUserGlobalSettings does not exist at path HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences."
+  OK     windowed: se deshace desde la tarjeta
+  OK     windowed: no quedan cambios pendientes
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property GameDVR_Enabled does not exist at path HKEY_CURRENT_USER\System\GameConfigStore."
+  OK     gamedvr: se aplica
+  OK     gamedvr: sus cambios quedan apuntados
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property GameDVR_Enabled does not exist at path HKEY_CURRENT_USER\System\GameConfigStore."
+  OK     gamedvr: se deshace desde la tarjeta
+  OK     gamedvr: no quedan cambios pendientes
+  OK     mouse: se aplica
+  OK     mouse: sus cambios quedan apuntados
+  OK     mouse: se deshace desde la tarjeta
+  OK     mouse: no quedan cambios pendientes
+  OK     sticky: se aplica
+  OK     sticky: sus cambios quedan apuntados
+  OK     sticky: se deshace desde la tarjeta
+  OK     sticky: no quedan cambios pendientes
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Cannot find path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' because it does not exist."
+  --     hvci: ya estaba aplicado en esta máquina
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property SubscribedContent-338388Enabled does not exist at path HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager."
+  OK     ads: se aplica
+  OK     ads: sus cambios quedan apuntados
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property SubscribedContent-338388Enabled does not exist at path HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager."
+  OK     ads: se deshace desde la tarjeta
+  OK     ads: no quedan cambios pendientes
+  OK     silent: se aplica
+  OK     silent: sus cambios quedan apuntados
+  OK     silent: se deshace desde la tarjeta
+  OK     silent: no quedan cambios pendientes
+  OK     lock: se aplica
+  OK     lock: sus cambios quedan apuntados
+  OK     lock: se deshace desde la tarjeta
+  OK     lock: no quedan cambios pendientes
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Cannot find path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo' because it does not exist."
+  OK     adid: se aplica
+  OK     adid: sus cambios quedan apuntados
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property Enabled does not exist at path HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo."
+  OK     adid: se deshace desde la tarjeta
+  OK     adid: no quedan cambios pendientes
+  OK     tailored: se aplica
+  OK     tailored: sus cambios quedan apuntados
+  OK     tailored: se deshace desde la tarjeta
+  OK     tailored: no quedan cambios pendientes
+  --     telemetry: ya estaba aplicado en esta máquina
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property PublishUserActivities does not exist at path HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\System."
+  OK     activity: se aplica
+  OK     activity: sus cambios quedan apuntados
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property PublishUserActivities does not exist at path HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\System."
+  OK     activity: se deshace desde la tarjeta
+  OK     activity: no quedan cambios pendientes
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DisableSearchBoxSuggestions does not exist at path HKEY_CURRENT_USER\Software\Policies\Microsoft\Windows\Explorer."
+  OK     bing: se aplica
+  OK     bing: sus cambios quedan apuntados
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DisableSearchBoxSuggestions does not exist at path HKEY_CURRENT_USER\Software\Policies\Microsoft\Windows\Explorer."
+  OK     bing: se deshace desde la tarjeta
+  OK     bing: no quedan cambios pendientes
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Cannot find path 'HKLM:\SOFTWARE\Policies\Microsoft\Dsh' because it does not exist."
+  OK     widgets: se aplica
+  OK     widgets: sus cambios quedan apuntados
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property AllowNewsAndInterests does not exist at path HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Dsh."
+  OK     widgets: se deshace desde la tarjeta
+  OK     widgets: no quedan cambios pendientes
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Cannot find path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement' because it does not exist."
+  OK     setup: se aplica
+  OK     setup: sus cambios quedan apuntados
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property ScoobeSystemSettingEnabled does not exist at path HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement."
+  OK     setup: se deshace desde la tarjeta
+  OK     setup: no quedan cambios pendientes
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Cannot find path 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\WindowsAI' because it does not exist."
+  OK     recall: se aplica
+  OK     recall: sus cambios quedan apuntados
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DisableAIDataAnalysis does not exist at path HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\WindowsAI."
+  OK     recall: se deshace desde la tarjeta
+  OK     recall: no quedan cambios pendientes
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Cannot find path 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot' because it does not exist."
+  OK     copilot: se aplica
+  OK     copilot: sus cambios quedan apuntados
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property TurnOffWindowsCopilot does not exist at path HKEY_CURRENT_USER\Software\Policies\Microsoft\Windows\WindowsCopilot."
+  OK     copilot: se deshace desde la tarjeta
+  OK     copilot: no quedan cambios pendientes
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DirectXUserGlobalSettings does not exist at path HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DirectXUserGlobalSettings does not exist at path HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DirectXUserGlobalSettings does not exist at path HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DirectXUserGlobalSettings does not exist at path HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences."
+  OK     Deshacer "juegos en ventana" no quita la frecuencia variable
+
+== Ventana ==
+  OK     La ventana (XAML) se carga
+  OK     Todos los controles que usa el código existen
+  OK     Los dos temas tienen los mismos 38 colores
+  OK     Todos los colores que usan la ventana y el código existen (38)
+  OK     Los textos se leen bien en los dos temas (contraste 4,5:1 o más)
+  OK     El tema cambia al momento, también en lo creado desde el código
+  OK     El botón del tema pasa por oscuro, claro y como Windows, y se recuerda
+  OK     Build-AppsPanel funciona
+  OK     Build-GamePanel funciona
+  OK     Build-PrivPanel funciona
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property SubscribedContent-338388Enabled does not exist at path HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property Enabled does not exist at path HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property PublishUserActivities does not exist at path HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\System."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DisableSearchBoxSuggestions does not exist at path HKEY_CURRENT_USER\Software\Policies\Microsoft\Windows\Explorer."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property AllowNewsAndInterests does not exist at path HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Dsh."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property ScoobeSystemSettingEnabled does not exist at path HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DisableAIDataAnalysis does not exist at path HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\WindowsAI."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property TurnOffWindowsCopilot does not exist at path HKEY_CURRENT_USER\Software\Policies\Microsoft\Windows\WindowsCopilot."
+  OK     Update-CleanStatus funciona
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property AutoGameModeEnabled does not exist at path HKEY_CURRENT_USER\Software\Microsoft\GameBar."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property AllowAutoGameMode does not exist at path HKEY_CURRENT_USER\Software\Microsoft\GameBar."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property HwSchMode does not exist at path HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\GraphicsDrivers."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DirectXUserGlobalSettings does not exist at path HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DirectXUserGlobalSettings does not exist at path HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property GameDVR_Enabled does not exist at path HKEY_CURRENT_USER\System\GameConfigStore."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Cannot find path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' because it does not exist."
+  OK     Update-GameStatus funciona
+  OK     Show-GamingChecks funciona
+  OK     Update-UndoGrid funciona
+  OK     Detección de programas instalados
+  OK     Los 26 logotipos se dibujan
+  OK     Los 7 iconos oficiales se cargan
+  OK     Todos los programas del catálogo tienen tarjeta con icono
+  OK     En segundo plano: Inicio automático (24 resultados)
+  OK     En segundo plano: Procesos (145 resultados)
+  OK     En segundo plano: Seguridad (14 resultados)
+  OK     En segundo plano: Archivos temporales (1 resultados)
+  OK     Inicio automático: al seleccionar una fila aparece su descripción
+  OK     Procesos: al seleccionar una fila aparece su descripción
+  OK     Seguridad: al seleccionar una fila aparece su descripción
+  OK     Inicio automático: se muestra el tiempo de arranque
+  OK     Red: análisis (17 conexiones, 37 puertos, 27 reglas)
+  OK     Capturas de la ventana (10)
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property AutoGameModeEnabled does not exist at path HKEY_CURRENT_USER\Software\Microsoft\GameBar."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property AllowAutoGameMode does not exist at path HKEY_CURRENT_USER\Software\Microsoft\GameBar."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property HwSchMode does not exist at path HKEY_LOCAL_MACHINE\SYSTEM\CurrentControlSet\Control\GraphicsDrivers."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DirectXUserGlobalSettings does not exist at path HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DirectXUserGlobalSettings does not exist at path HKEY_CURRENT_USER\Software\Microsoft\DirectX\UserGpuPreferences."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property GameDVR_Enabled does not exist at path HKEY_CURRENT_USER\System\GameConfigStore."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Cannot find path 'HKLM:\SYSTEM\CurrentControlSet\Control\DeviceGuard\Scenarios\HypervisorEnforcedCodeIntegrity' because it does not exist."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property SubscribedContent-338388Enabled does not exist at path HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property Enabled does not exist at path HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property PublishUserActivities does not exist at path HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\System."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DisableSearchBoxSuggestions does not exist at path HKEY_CURRENT_USER\Software\Policies\Microsoft\Windows\Explorer."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property AllowNewsAndInterests does not exist at path HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Dsh."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property ScoobeSystemSettingEnabled does not exist at path HKEY_CURRENT_USER\Software\Microsoft\Windows\CurrentVersion\UserProfileEngagement."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property DisableAIDataAnalysis does not exist at path HKEY_LOCAL_MACHINE\SOFTWARE\Policies\Microsoft\Windows\WindowsAI."
+PS>TerminatingError(Get-ItemProperty): "The running command stopped because the preference variable "ErrorActionPreference" or common parameter is set to Stop: Property TurnOffWindowsCopilot does not exist at path HKEY_CURRENT_USER\Software\Policies\Microsoft\Windows\WindowsCopilot."
+  OK     El informe del PC se genera
+  OK     El resumen en texto se genera
+  OK     El informe oculta el usuario y el equipo
+
+Todo correcto: 146 comprobaciones.
+**********************
+Windows PowerShell transcript end
+End time: 20270101050118
+**********************
+
