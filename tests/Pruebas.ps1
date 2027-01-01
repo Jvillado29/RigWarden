@@ -141,6 +141,8 @@ try {
     $back = Get-NetFirewallRule -Name $rn -ErrorAction SilentlyContinue
     $bp = $back | Get-NetFirewallPortFilter
     Test-That ($gone -and $back -and (@($bp.LocalPort) -contains '45123')) 'Borrar una regla y volver a crearla igual desde Deshacer'
+    $scanR = @((Get-NetworkScan 0).Reglas | Where-Object { $_.RuleName -eq $rn })
+    Test-That ($scanR.Count -eq 1 -and $scanR[0].B -match '45123') 'El análisis de red encuentra las reglas añadidas por programas' "encontradas: $($scanR.Count) $($scanR[0].B)"
     $br = Add-BlockRuleLogged "$env:SystemRoot\System32\notepad.exe"
     $c3 = @(Read-JsonList $script:LogFile) | Where-Object { $_.Tipo -eq 'ReglaCreada' } | Select-Object -Last 1
     Undo-Change $c3
