@@ -2327,7 +2327,8 @@ function New-BackgroundPowerShell {
         $existing = @{}
         foreach ($c in $iss.Commands) { $existing[$c.Name] = $true }
         foreach ($f in @(Get-ChildItem -Path Function:)) {
-            if ($f.Name -match ':' -or -not $f.ScriptBlock -or $existing.ContainsKey($f.Name) -or $f.Name -in @('Set-Busy', 'Update-UI')) { continue }
+            # Los comandos de módulos de Windows ya cargados (firewall, Defender...) no se copian: fuera de su módulo fallan, y el segundo plano los carga solo.
+            if ($f.Name -match ':' -or -not $f.ScriptBlock -or $f.ModuleName -or $existing.ContainsKey($f.Name) -or $f.Name -in @('Set-Busy', 'Update-UI')) { continue }
             $iss.Commands.Add((New-Object System.Management.Automation.Runspaces.SessionStateFunctionEntry($f.Name, $f.Definition)))
         }
         # Dentro del segundo plano, los mensajes de progreso se guardan en lugar de escribirse en la ventana.
