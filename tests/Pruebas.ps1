@@ -108,6 +108,46 @@ Test-That ($epic -and $epic.Disponible -eq '1.3.93.0') 'Reconoce los identificad
 Test-That (-not (Find-AppUpgrade ([pscustomobject]@{ Id = 'VideoLAN.VLC' }))) 'No marca actualización en un programa que no la tiene'
 $script:AllUpgrades = @()
 
+Write-Section 'Red: evaluación de riesgos'
+$norm = [pscustomobject]@{ Nivel = 'Normal'; Motivos = @(); Sig = [pscustomobject]@{ Estado = 'Firmado'; Existe = $true } }
+Test-That ((Get-ConnectionRisk 'svc.exe' 3333 'Normal' @()).Nivel -eq 'Sospechoso') 'Una conexión al puerto de minería 3333 es sospechosa'
+Test-That ((Get-ConnectionRisk 'mshta.exe' 443 'Normal' @()).Nivel -eq 'Sospechoso') 'mshta.exe con conexión abierta es sospechoso'
+Test-That ((Get-ConnectionRisk 'powershell.exe' 443 'Normal' @()).Nivel -eq 'Revisar') 'PowerShell con conexión abierta se marca para revisar'
+Test-That ((Get-ConnectionRisk 'chrome.exe' 443 'Normal' @()).Nivel -eq 'Normal') 'Un navegador conectado por HTTPS es normal'
+Test-That ((Get-ListenRisk 'svchost.exe' 3389 'TCP' $true $norm).Nivel -eq 'Revisar') 'El escritorio remoto abierto a la red se marca para revisar'
+Test-That ((Get-ListenRisk 'svchost.exe' 135 'TCP' $true $norm).Nivel -eq 'Normal') 'Un puerto normal de Windows no se marca'
+$fr = { param($d, $a, $p, $e, $f, $pt, $pf) Get-FirewallRuleRisk ([pscustomobject]@{ Direccion = $d; Accion = $a; Programa = $p; Existe = $e; Firmado = $f; Puertos = $pt; Perfiles = $pf; Activa = $true }) }
+Test-That ((& $fr 'Outbound' 'Block' 'C:\ProgramData\Microsoft\Windows Defender\Platform\4.18\MsMpEng.exe' $true $true 'Any' 'Any').Nivel -eq 'Sospechoso') 'Una regla que bloquea al antivirus es sospechosa'
+Test-That ((& $fr 'Inbound' 'Allow' 'C:\Users\x\AppData\Local\Temp\a.exe' $true $true '4444' 'Any').Nivel -eq 'Sospechoso') 'Una regla de entrada para un programa en Temp es sospechosa'
+Test-That ((& $fr 'Inbound' 'Allow' 'C:\Users\x\AppData\Roaming\Spotify\Spotify.exe' $true $true 'Any' 'Private').Nivel -eq 'Normal') 'Una regla de un programa firmado en AppData es normal'
+Test-That ((& $fr 'Inbound' 'Allow' 'C:\Juegos\viejo.exe' $false $false 'Any' 'Private').Nivel -eq 'Revisar') 'Una regla de un programa que ya no existe se marca para revisar'
+Test-That ((& $fr 'Inbound' 'Allow' 'Any' $true $true 'Any' 'Any').Nivel -eq 'Revisar') 'Una regla que abre todos los puertos se marca para revisar'
+
+Write-Section 'Red: reglas del firewall (crear, desactivar, borrar y deshacer)'
+$rn = 'RigWardenPrueba-' + [guid]::NewGuid().ToString('N').Substring(0, 6)
+$err = ''
+try {
+    New-NetFirewallRule -Name $rn -DisplayName 'RigWarden prueba' -Direction Inbound -Action Allow -Protocol TCP -LocalPort 45123 -Profile Private -ErrorAction Stop | Out-Null
+    Disable-FirewallRuleLogged $rn 'RigWarden prueba'
+    $off = ("$((Get-NetFirewallRule -Name $rn).Enabled)" -eq 'False')
+    $c1 = @(Read-JsonList $script:LogFile) | Where-Object { $_.Tipo -eq 'ReglaDesactivada' } | Select-Object -Last 1
+    Undo-Change $c1
+    $on = ("$((Get-NetFirewallRule -Name $rn).Enabled)" -eq 'True')
+    Test-That ($off -and $on) 'Desactivar una regla y deshacerlo'
+    Remove-FirewallRuleLogged $rn
+    $gone = -not (Get-NetFirewallRule -Name $rn -ErrorAction SilentlyContinue)
+    $c2 = @(Read-JsonList $script:LogFile) | Where-Object { $_.Tipo -eq 'ReglaBorrada' } | Select-Object -Last 1
+    Undo-Change $c2
+    $back = Get-NetFirewallRule -Name $rn -ErrorAction SilentlyContinue
+    $bp = $back | Get-NetFirewallPortFilter
+    Test-That ($gone -and $back -and (@($bp.LocalPort) -contains '45123')) 'Borrar una regla y volver a crearla igual desde Deshacer'
+    $br = Add-BlockRuleLogged "$env:SystemRoot\System32\notepad.exe"
+    $c3 = @(Read-JsonList $script:LogFile) | Where-Object { $_.Tipo -eq 'ReglaCreada' } | Select-Object -Last 1
+    Undo-Change $c3
+    Test-That (-not (Get-NetFirewallRule -Name $br.Name -ErrorAction SilentlyContinue)) 'Bloquear un programa en el firewall y quitarlo desde Deshacer'
+} catch { $err = $_.Exception.Message; Test-That $false 'Reglas del firewall' $err }
+finally { Remove-NetFirewallRule -Name $rn -ErrorAction SilentlyContinue }
+
 Write-Section 'Archivo hosts'
 $h = Get-HostsAnalysis @('# comentario', '127.0.0.1 localhost', '0.0.0.0 ic.adobe.io', '192.168.1.20 nas.local', '203.0.113.5 www.mibanco.es', '0.0.0.0 wdcp.microsoft.com')
 Test-That ($h.Bloqueos -eq 2 -and $h.Adobe -eq 1) 'Cuenta los bloqueos y los de Adobe'
@@ -248,6 +288,28 @@ if ($window) {
         $ok = (-not $err) -and $text -and ($text -notlike 'Selecciona*')
         Test-That $ok "$($tab.N): al seleccionar una fila aparece su descripción" "$err $diag texto: '$($text.Substring(0, [Math]::Min(60, $text.Length)))'"
     }
+
+    # Red: análisis en segundo plano, tabla y descripción
+    $err = ''; $text = ''
+    try {
+        $ps = New-BackgroundPowerShell
+        [void]$ps.AddScript('Get-NetworkScan 2')
+        $script:NetData = @($ps.Invoke())[0]
+        $ps.Runspace.Dispose(); $ps.Dispose()
+        foreach ($v in @('RbNetConn', 'RbNetPorts', 'RbNetRules')) {
+            $script:UI[$v].IsChecked = $true
+            Update-NetGrid
+            if ($script:UI.GridNet.Items.Count -gt 0) {
+                $script:UI.GridNet.SelectedIndex = 0
+                Show-NetDetail
+                $text = (@($script:UI.TxtNetDetail.Inlines) | ForEach-Object { $_.Text }) -join ''
+                if ($text -like 'Selecciona*' -or -not $text) { $err += "$v sin descripción; " }
+            }
+        }
+        Show-NetSummary
+    } catch { $err += $_.Exception.Message }
+    $d = $script:NetData
+    Test-That ((-not $err) -and $d -and @($d.Resumen).Count -gt 0) "Red: análisis ($(@($d.Conexiones).Count) conexiones, $(@($d.Puertos).Count) puertos, $(@($d.Reglas).Count) reglas)" $err
 
     # Informe del PC
     $err = ''; $html = ''; $txt = ''

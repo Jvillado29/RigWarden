@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.8.2'
+$AppVersion = '0.9.0'
 # Repositorio oficial:
 # Rama "estable": solo cambia cuando se publica una versión que ha pasado las pruebas.
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/RigWarden/estable/RigWarden.ps1'
@@ -204,7 +204,7 @@ function Remove-RegValueLogged([string]$Modulo, [string]$Descripcion, [string]$K
 }
 
 $script:CurrentTweak = $null
-$script:ReversibleTypes = @('AppxEliminada','PlanEnergia','RegValor','Archivo','TareaEstado','TareaEliminada','ServicioEliminado','Exclusion','Firewall')
+$script:ReversibleTypes = @('ReglaCreada','ReglaDesactivada','ReglaBorrada','AppxEliminada','PlanEnergia','RegValor','Archivo','TareaEstado','TareaEliminada','ServicioEliminado','Exclusion','Firewall')
 
 function Undo-Change($Change) {
     $d = $Change.Datos
@@ -228,6 +228,9 @@ function Undo-Change($Change) {
             }
         }
         'Firewall'          { Set-NetFirewallProfile -Name $d.Perfil -Enabled False -ErrorAction Stop }
+        'ReglaCreada'       { Remove-NetFirewallRule -Name $d.Name -ErrorAction Stop }
+        'ReglaDesactivada'  { Enable-NetFirewallRule -Name $d.Name -ErrorAction Stop }
+        'ReglaBorrada'      { Restore-FirewallRule $d }
         'AppxEliminada'     {
             if (-not (Restore-AppxPackage $d)) { $script:UndoNote = "No se ha podido reinstalar '$($d.Nombre)' automáticamente, así que se ha abierto su página en la Microsoft Store: pulsa Obtener para instalarla." }
         }
@@ -820,6 +823,472 @@ function Get-ProcessScan([int]$Seconds = 5) {
 }
 
 # ----------------------------------------------------------------------------------------------
+#  Módulo: Red
+# ----------------------------------------------------------------------------------------------
+# Puertos que usan los "pools" de minería de criptomonedas (protocolo Stratum) y la red Tor.
+$script:MinerPorts = @(3333, 3334, 3357, 4444, 5555, 6666, 7777, 14433, 14444, 20535, 20580, 45560, 45700)
+$script:TorPorts = @(9001, 9030, 9050, 9051, 9150)
+$script:RemoteAccessPorts = @{ 22 = 'SSH (acceso remoto por consola)'; 23 = 'Telnet (acceso remoto sin cifrar)'; 3389 = 'Escritorio remoto de Windows'; 5900 = 'VNC (control remoto)'; 5938 = 'TeamViewer' }
+$script:PortNames = @{ 20 = 'FTP'; 21 = 'FTP'; 22 = 'SSH'; 25 = 'correo (SMTP)'; 53 = 'DNS'; 80 = 'web (HTTP)'; 110 = 'correo (POP3)'; 123 = 'hora (NTP)'; 143 = 'correo (IMAP)'; 443 = 'web segura (HTTPS)'; 465 = 'correo (SMTP)'; 587 = 'correo (SMTP)'; 993 = 'correo (IMAP)'; 995 = 'correo (POP3)'; 3389 = 'escritorio remoto'; 5228 = 'notificaciones de Google' }
+$script:ScriptHosts = @('powershell.exe', 'pwsh.exe', 'cmd.exe', 'wscript.exe', 'cscript.exe', 'python.exe', 'pythonw.exe', 'py.exe', 'pyw.exe', 'rundll32.exe', 'node.exe', 'java.exe', 'javaw.exe')
+$script:ScriptHostsBad = @('mshta.exe', 'regsvr32.exe', 'certutil.exe', 'bitsadmin.exe', 'msbuild.exe', 'installutil.exe')
+$script:SecurityProgs = @('msmpeng.exe', 'mpcmdrun.exe', 'nissrv.exe', 'mssense.exe', 'securityhealthservice.exe', 'mpdefendercoreservice.exe', 'mbam.exe', 'mbamservice.exe', 'avp.exe', 'ekrn.exe', 'avastsvc.exe', 'bdagent.exe', 'wuauclt.exe', 'usoclient.exe')
+$script:SystemNetProcs = @('system', 'svchost.exe', 'lsass.exe', 'wininit.exe', 'services.exe', 'spoolsv.exe', 'smss.exe', 'csrss.exe')
+$script:NetData = $null
+$script:NetById = @{}
+$script:NetTable = $null
+
+function Get-PortText([int]$Port) {
+    $n = $script:PortNames[$Port]
+    if ($n) { return "$Port ($n)" }
+    return "$Port"
+}
+
+function Test-LocalAddress([string]$Ip) {
+    return ($Ip -match '^(127\.|0\.0\.0\.0$|::1?$|::ffff:127\.|169\.254\.|fe80:)')
+}
+
+function Get-MaxRisk([string[]]$Levels) {
+    if ($Levels -contains 'Sospechoso') { return 'Sospechoso' }
+    if ($Levels -contains 'Revisar') { return 'Revisar' }
+    return 'Normal'
+}
+
+function Get-NetProcInfo([int]$ProcId, [hashtable]$Cache, [hashtable]$Cim) {
+    # Programa dueño de una conexión: ruta, firma y riesgo (el mismo análisis que la pestaña Procesos).
+    if ($Cache.ContainsKey($ProcId)) { return $Cache[$ProcId] }
+    $name = ''; $path = ''; $cmd = ''
+    if ($ProcId -eq 4) { $name = 'System' }
+    elseif ($ProcId -eq 0) { $name = 'Inactivo del sistema' }
+    if ($Cim.ContainsKey($ProcId)) { $w = $Cim[$ProcId]; $name = "$($w.Name)"; $path = "$($w.ExecutablePath)"; $cmd = "$($w.CommandLine)" }
+    if (-not $path -and $ProcId -gt 4) {
+        try { $gp = Get-Process -Id $ProcId -ErrorAction Stop; if (-not $name) { $name = $gp.ProcessName + '.exe' }; $path = "$($gp.Path)" } catch { }
+    }
+    if (-not $name) { $name = "PID $ProcId (ya cerrado)" }
+    if ($path) {
+        if (Test-QuickMicrosoft $path) { $sig = [pscustomobject]@{ Estado = 'Firmado'; Editor = 'Microsoft'; EsMicrosoft = $true; Existe = $true } }
+        else { $sig = Get-FileSignatureInfo $path }
+        $risk = Get-RiskAssessment -Path $path -Command $cmd -Sig $sig -IsProcess
+    } else {
+        $sig = [pscustomobject]@{ Estado = 'Protegido por Windows'; Editor = ''; EsMicrosoft = $false; Existe = $false }
+        $risk = [pscustomobject]@{ Nivel = 'Normal'; Motivos = @() }
+    }
+    $lvl = $risk.Nivel; if ($lvl -notin @('Sospechoso', 'Revisar')) { $lvl = 'Normal' }
+    $info = [pscustomobject]@{ Nombre = $name; Ruta = $path; Comando = $cmd; Sig = $sig; Nivel = $lvl; Motivos = @($risk.Motivos) }
+    $Cache[$ProcId] = $info
+    return $info
+}
+
+function Get-ConnectionRisk([string]$Leaf, [int]$RemotePort, [string]$BaseLevel, [string[]]$BaseReasons) {
+    $levels = @($BaseLevel); $why = @($BaseReasons | Where-Object { $_ })
+    $l = "$Leaf".ToLowerInvariant()
+    if ($script:MinerPorts -contains $RemotePort) { $levels += 'Sospechoso'; $why += "Se conecta al puerto $RemotePort, típico de los servidores de minería de criptomonedas (los mineros ocultos se delatan así)." }
+    if ($script:TorPorts -contains $RemotePort) { $levels += 'Revisar'; $why += "Se conecta al puerto $RemotePort, de la red anónima Tor. Es normal si usas el navegador Tor; si no, es raro." }
+    if ($script:ScriptHostsBad -contains $l) { $levels += 'Sospechoso'; $why += "$Leaf es una herramienta de Windows que el malware usa mucho para descargar cosas; que tenga una conexión abierta es muy poco habitual." }
+    elseif ($script:ScriptHosts -contains $l) { $levels += 'Revisar'; $why += "$Leaf ejecuta scripts o comandos. Que se conecte a internet puede ser normal (herramientas de programación, actualizadores), pero conviene saber qué lo está usando." }
+    return [pscustomobject]@{ Nivel = (Get-MaxRisk $levels); Motivos = $why }
+}
+
+function Get-ListenRisk([string]$Leaf, [int]$Port, [string]$Proto, [bool]$AllNetworks, $Info) {
+    $levels = @('Normal'); $why = @()
+    $l = "$Leaf".ToLowerInvariant()
+    $system = $script:SystemNetProcs -contains $l
+    if ($AllNetworks) {
+        if ($Proto -eq 'TCP' -and $script:RemoteAccessPorts.ContainsKey($Port)) {
+            $levels += 'Revisar'; $why += "Está abierto el puerto $Port, de $($script:RemoteAccessPorts[$Port]). Permite entrar en este PC desde otros equipos; si no lo usas, desactívalo."
+        }
+        if (-not $system) {
+            if ($Info.Nivel -eq 'Sospechoso') { $levels += 'Sospechoso'; $why += 'El programa ya parece sospechoso, y además acepta conexiones desde la red.' }
+            elseif ($Info.Sig.Existe -and $Info.Sig.Estado -ne 'Firmado' -and $Proto -eq 'TCP') { $levels += 'Revisar'; $why += 'Un programa sin firma digital acepta conexiones desde la red. Es normal en servidores de juegos o programas caseros; si no lo reconoces, revísalo.' }
+        }
+    }
+    if ($Info.Nivel -eq 'Sospechoso' -and $levels -notcontains 'Sospechoso') { $levels += 'Revisar'; $why += @($Info.Motivos) }
+    return [pscustomobject]@{ Nivel = (Get-MaxRisk $levels); Motivos = $why }
+}
+
+function Get-FirewallRuleRisk($Rule) {
+    # $Rule: Direccion (Inbound/Outbound), Accion (Allow/Block), Programa, Existe, Firmado, Puertos, Perfiles, Activa
+    $levels = @('Normal'); $why = @()
+    $p = "$($Rule.Programa)"
+    $pl = $p.ToLowerInvariant()
+    $leaf = ''; if ($p -and $p -ne 'Any') { try { $leaf = [IO.Path]::GetFileName($p).ToLowerInvariant() } catch { } }
+    $hasProg = $p -and $p -ne 'Any' -and $p -ne 'System'
+    if ($Rule.Direccion -eq 'Outbound' -and $Rule.Accion -eq 'Block' -and $leaf -and $script:SecurityProgs -contains $leaf) {
+        $levels += 'Sospechoso'; $why += "Bloquea la conexión a internet de $leaf, que es parte del antivirus o de las actualizaciones. El malware hace esto para que el antivirus no se actualice ni avise."
+    }
+    if ($Rule.Direccion -eq 'Inbound' -and $Rule.Accion -eq 'Allow') {
+        if ($hasProg -and -not $Rule.Existe) {
+            $levels += 'Revisar'; $why += 'El programa de esta regla ya no existe (se desinstaló). La regla no sirve para nada y se puede borrar.'
+        } elseif ($hasProg) {
+            if ($pl -match '\\temp\\|\\tmp\\') { $levels += 'Sospechoso'; $why += 'Deja entrar conexiones a un programa guardado en una carpeta temporal, donde no suele haber programas instalados.' }
+            elseif ($pl -match '\\appdata\\|\\programdata\\|\\users\\public\\' -and -not $Rule.Firmado) { $levels += 'Sospechoso'; $why += 'Deja entrar conexiones a un programa sin firma digital guardado en una carpeta de datos (AppData o ProgramData), algo típico del malware.' }
+        } elseif ("$($Rule.Puertos)" -eq 'Any' -and "$($Rule.Perfiles)" -match 'Any|Public') {
+            $levels += 'Revisar'; $why += 'Deja entrar conexiones por todos los puertos y para cualquier programa, incluso en redes públicas (wifi de un bar, un hotel...). Es una regla demasiado abierta.'
+        }
+    }
+    if (-not $Rule.Activa) { $levels = @('Normal'); $why = @() }
+    return [pscustomobject]@{ Nivel = (Get-MaxRisk $levels); Motivos = $why }
+}
+
+function Get-NetSnapshot {
+    return @(Get-NetTCPConnection -ErrorAction SilentlyContinue | Where-Object {
+            $_.State -in @('Established', 'SynSent', 'CloseWait') -and -not (Test-LocalAddress "$($_.RemoteAddress)")
+        })
+}
+
+function Get-NetworkScan([int]$WatchSeconds = 0) {
+    Set-Busy 'Red: leyendo las conexiones...'
+    $cim = @{}
+    foreach ($w in @(Get-CimInstance -ClassName Win32_Process -ErrorAction SilentlyContinue)) { $cim[[int]$w.ProcessId] = $w }
+    $cache = @{}
+    $seen = [ordered]@{}
+    $deadline = (Get-Date).AddSeconds($WatchSeconds)
+    do {
+        foreach ($c in (Get-NetSnapshot)) {
+            $k = "$($c.OwningProcess)|$($c.RemoteAddress)|$($c.RemotePort)"
+            if (-not $seen.Contains($k)) {
+                [void](Get-NetProcInfo ([int]$c.OwningProcess) $cache $cim)
+                $seen[$k] = [pscustomobject]@{ ProcId = [int]$c.OwningProcess; Ip = "$($c.RemoteAddress)"; Port = [int]$c.RemotePort; Estado = "$($c.State)"; Visto = Get-Date }
+            }
+        }
+        if ($WatchSeconds -gt 0) {
+            $left = [int]($deadline - (Get-Date)).TotalSeconds
+            if ($left -gt 0) { Set-Busy "Red: vigilando las conexiones ($left s; $($seen.Count) vistas hasta ahora)..."; Start-Sleep -Milliseconds 800 }
+        }
+    } while ($WatchSeconds -gt 0 -and (Get-Date) -lt $deadline)
+
+    # Nombres de servidor sacados de la caché DNS de Windows (sin hacer consultas nuevas).
+    $dns = @{}
+    foreach ($d in @(Get-DnsClientCache -ErrorAction SilentlyContinue)) { if ($d.Data -and -not $dns.ContainsKey("$($d.Data)")) { $dns["$($d.Data)"] = "$($d.Entry)" } }
+
+    $conns = @()
+    foreach ($s in $seen.Values) {
+        $info = Get-NetProcInfo $s.ProcId $cache $cim
+        $leaf = $info.Nombre; if ($info.Ruta) { $leaf = [IO.Path]::GetFileName($info.Ruta) }
+        $r = Get-ConnectionRisk $leaf $s.Port $info.Nivel $info.Motivos
+        $host_ = $dns[$s.Ip]
+        $dest = $s.Ip; if ($host_) { $dest = "$host_ ($($s.Ip))" }
+        $estado = switch ($s.Estado) { 'Established' { 'conectado' } 'SynSent' { 'conectando' } 'CloseWait' { 'cerrando' } default { $s.Estado } }
+        if ($WatchSeconds -gt 0) { $estado += ' · visto a las ' + $s.Visto.ToString('HH:mm:ss') }
+        $conns += [pscustomobject]@{
+            Id = "c|$($s.ProcId)|$($s.Ip)|$($s.Port)"; Vista = 'conn'; Riesgo = $r.Nivel; Motivos = @($r.Motivos)
+            Programa = $info.Nombre; ProcId = $s.ProcId; A = $dest; B = ((Get-PortText $s.Port) + ' · ' + $estado)
+            Ip = $s.Ip; Host = "$host_"; Puerto = $s.Port; Firma = $info.Sig.Estado; Editor = "$($info.Sig.Editor)"; Ruta = $info.Ruta; Comando = $info.Comando; Existe = [bool]$info.Sig.Existe; Estado = ''
+        }
+    }
+
+    Set-Busy 'Red: leyendo los puertos abiertos...'
+    $ports = @(); $pk = @{}
+    $listen = @()
+    foreach ($t in @(Get-NetTCPConnection -State Listen -ErrorAction SilentlyContinue)) { $listen += [pscustomobject]@{ Proto = 'TCP'; Addr = "$($t.LocalAddress)"; Port = [int]$t.LocalPort; ProcId = [int]$t.OwningProcess } }
+    foreach ($u in @(Get-NetUDPEndpoint -ErrorAction SilentlyContinue)) { $listen += [pscustomobject]@{ Proto = 'UDP'; Addr = "$($u.LocalAddress)"; Port = [int]$u.LocalPort; ProcId = [int]$u.OwningProcess } }
+    foreach ($x in $listen) {
+        $all = $x.Addr -in @('0.0.0.0', '::')
+        $loop = Test-LocalAddress $x.Addr
+        $k = "$($x.Proto)|$($x.Port)|$($x.ProcId)"
+        if ($pk.ContainsKey($k)) { if ($all) { $pk[$k].Todas = $true }; continue }
+        $pk[$k] = [pscustomobject]@{ Proto = $x.Proto; Port = $x.Port; ProcId = $x.ProcId; Todas = $all; Solo = $loop; Addr = $x.Addr }
+    }
+    foreach ($x in $pk.Values) {
+        $info = Get-NetProcInfo $x.ProcId $cache $cim
+        $leaf = $info.Nombre; if ($info.Ruta) { $leaf = [IO.Path]::GetFileName($info.Ruta) }
+        $r = Get-ListenRisk $leaf $x.Port $x.Proto ([bool]$x.Todas) $info
+        if ($x.Todas) { $scope = 'desde toda la red' } elseif ($x.Solo) { $scope = 'solo desde este PC' } else { $scope = "desde la red ($($x.Addr))" }
+        $ports += [pscustomobject]@{
+            Id = "p|$($x.Proto)|$($x.Port)|$($x.ProcId)"; Vista = 'ports'; Riesgo = $r.Nivel; Motivos = @($r.Motivos)
+            Programa = $info.Nombre; ProcId = $x.ProcId; A = "$($x.Proto) $(Get-PortText $x.Port)"; B = "Acepta conexiones $scope"
+            Ip = ''; Host = ''; Puerto = $x.Port; Firma = $info.Sig.Estado; Editor = "$($info.Sig.Editor)"; Ruta = $info.Ruta; Comando = $info.Comando; Existe = [bool]$info.Sig.Existe; Estado = ''
+        }
+    }
+
+    Set-Busy 'Red: revisando las reglas del firewall...'
+    $rules = @()
+    try {
+        $apps = @{}; foreach ($f in @(Get-NetFirewallApplicationFilter -ErrorAction Stop)) { $apps["$($f.InstanceID)"] = "$($f.Program)" }
+        $pf = @{}; foreach ($f in @(Get-NetFirewallPortFilter -ErrorAction Stop)) { $pf["$($f.InstanceID)"] = $f }
+        foreach ($r in @(Get-NetFirewallRule -ErrorAction Stop)) {
+            # Las reglas propias de Windows (grupo "@...") y las de apps de la Store se dejan fuera: son cientos y son normales.
+            if ("$($r.Group)" -like '@*' -or "$($r.Owner)") { continue }
+            $prog = $apps["$($r.InstanceID)"]; if (-not $prog) { $prog = 'Any' }
+            $progX = [Environment]::ExpandEnvironmentVariables($prog)
+            $exists = $true; $signed = $true; $sigTxt = ''; $editor = ''
+            if ($prog -ne 'Any' -and $prog -ne 'System') {
+                $exists = Test-FileQuiet $progX
+                if ($exists) { $sg = Get-FileSignatureInfo $progX; $signed = ($sg.Estado -eq 'Firmado'); $sigTxt = $sg.Estado; $editor = "$($sg.Editor)" } else { $sigTxt = 'No existe'; $signed = $false }
+            }
+            $port = $pf["$($r.InstanceID)"]
+            $lp = 'Any'; $proto = 'Any'
+            if ($port) { $lp = (@($port.LocalPort) -join ','); $proto = "$($port.Protocol)" }
+            $active = ("$($r.Enabled)" -eq 'True')
+            $info = [pscustomobject]@{ Direccion = "$($r.Direction)"; Accion = "$($r.Action)"; Programa = $progX; Existe = $exists; Firmado = $signed; Puertos = $lp; Perfiles = "$($r.Profile)"; Activa = $active }
+            $rk = Get-FirewallRuleRisk $info
+            $dir = 'Entrada'; if ($info.Direccion -eq 'Outbound') { $dir = 'Salida' }
+            $act = 'permitir'; if ($info.Accion -eq 'Block') { $act = 'bloquear' }
+            $what = 'cualquier programa'; if ($prog -eq 'System') { $what = 'el sistema' } elseif ($prog -ne 'Any') { $what = [IO.Path]::GetFileName($progX) }
+            $portTxt = 'todos los puertos'; if ($lp -ne 'Any') { $portTxt = "puertos $lp" }
+            if ($proto -ne 'Any') { $portTxt = "$proto, $portTxt" }
+            $estado = 'Activada'; if (-not $active) { $estado = 'Desactivado' }
+            $rules += [pscustomobject]@{
+                Id = "r|$($r.Name)"; Vista = 'rules'; Riesgo = $rk.Nivel; Motivos = @($rk.Motivos); RuleName = "$($r.Name)"
+                Programa = "$($r.DisplayName)"; ProcId = 0; A = "$dir · $act"; B = "$what · $portTxt"
+                Ip = ''; Host = ''; Puerto = 0; Firma = $sigTxt; Editor = $editor; Ruta = $(if ($prog -eq 'Any') { '' } else { $progX }); Comando = ''; Existe = [bool]($exists -and $prog -ne 'Any' -and $prog -ne 'System'); Estado = $estado
+                Perfiles = "$($r.Profile)"; Descripcion = "$($r.Description)"
+            }
+        }
+    } catch { }
+
+    Set-Busy 'Red: comprobando el firewall, el archivo hosts y el proxy...'
+    $sum = @()
+    try {
+        $off = @(Get-NetFirewallProfile -ErrorAction Stop | Where-Object { -not $_.Enabled } | ForEach-Object { $_.Name })
+        if ($off.Count -gt 0) { $sum += [pscustomobject]@{ Estado = 'Problema'; Texto = "El firewall está desactivado en: $($off -join ', '). Actívalo en la pestaña Seguridad." } }
+        else { $sum += [pscustomobject]@{ Estado = 'Correcto'; Texto = 'El firewall de Windows está activado en todos los perfiles.' } }
+    } catch { }
+    try {
+        $h = Get-HostsAnalysis @(Get-Content -LiteralPath (Join-Path $env:SystemRoot 'System32\drivers\etc\hosts') -ErrorAction Stop)
+        if ($h.RedirExterna.Count -gt 0 -or $h.Seguridad.Count -gt 0) { $sum += [pscustomobject]@{ Estado = 'Problema'; Texto = "El archivo hosts redirige o bloquea webs importantes ($($h.RedirExterna.Count + $h.Seguridad.Count)). Revísalo en la pestaña Seguridad." } }
+        elseif ($h.Total -gt 0) { $sum += [pscustomobject]@{ Estado = 'Atención'; Texto = "El archivo hosts bloquea $($h.Bloqueos) web(s), pero no redirige ninguna a otro servidor." } }
+        else { $sum += [pscustomobject]@{ Estado = 'Correcto'; Texto = 'El archivo hosts no tiene cambios.' } }
+    } catch { }
+    try {
+        $ie = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Internet Settings' -ErrorAction Stop
+        if ($ie.ProxyEnable -eq 1 -and $ie.ProxyServer) { $sum += [pscustomobject]@{ Estado = 'Atención'; Texto = "Todo el tráfico web pasa por un proxy: $($ie.ProxyServer). Si no lo configuraste tú, revísalo en la pestaña Seguridad." } }
+        elseif ($ie.AutoConfigURL) { $sum += [pscustomobject]@{ Estado = 'Atención'; Texto = "Hay un script de configuración de proxy: $($ie.AutoConfigURL)." } }
+        else { $sum += [pscustomobject]@{ Estado = 'Correcto'; Texto = 'No hay proxy configurado.' } }
+    } catch { }
+
+    return [pscustomobject]@{ Conexiones = @($conns); Puertos = @($ports); Reglas = @($rules); Resumen = @($sum); Vigilado = $WatchSeconds; Fecha = Get-Date }
+}
+
+# --- Acciones sobre el firewall (se apuntan y se pueden deshacer) ---
+function Add-BlockRuleLogged([string]$Program) {
+    $leaf = [IO.Path]::GetFileName($Program)
+    $r = New-NetFirewallRule -DisplayName "RigWarden: bloquear $leaf" -Description 'Regla creada por RigWarden. Se quita desde la pestaña Deshacer.' -Direction Outbound -Action Block -Program $Program -Profile Any -ErrorAction Stop
+    Add-ChangeLog 'Red' "Conexión a internet bloqueada para $leaf ($Program)" 'ReglaCreada' @{ Name = "$($r.Name)" }
+    return $r
+}
+
+function Disable-FirewallRuleLogged([string]$Name, [string]$DisplayName) {
+    Disable-NetFirewallRule -Name $Name -ErrorAction Stop
+    Add-ChangeLog 'Red' "Regla del firewall desactivada: $DisplayName" 'ReglaDesactivada' @{ Name = $Name }
+}
+
+function Remove-FirewallRuleLogged([string]$Name) {
+    # Antes de borrarla se guarda lo necesario para volver a crearla desde Deshacer.
+    $r = Get-NetFirewallRule -Name $Name -ErrorAction Stop
+    $app = $r | Get-NetFirewallApplicationFilter -ErrorAction SilentlyContinue
+    $port = $r | Get-NetFirewallPortFilter -ErrorAction SilentlyContinue
+    $addr = $r | Get-NetFirewallAddressFilter -ErrorAction SilentlyContinue
+    $d = @{
+        Name = "$($r.Name)"; DisplayName = "$($r.DisplayName)"; Description = "$($r.Description)"; Direction = "$($r.Direction)"; Action = "$($r.Action)"
+        Profile = "$($r.Profile)"; Enabled = "$($r.Enabled)"; Program = "$($app.Program)"; Protocol = "$($port.Protocol)"
+        LocalPort = @($port.LocalPort | ForEach-Object { "$_" }); RemotePort = @($port.RemotePort | ForEach-Object { "$_" }); RemoteAddress = @($addr.RemoteAddress | ForEach-Object { "$_" })
+    }
+    Remove-NetFirewallRule -Name $Name -ErrorAction Stop
+    Add-ChangeLog 'Red' "Regla del firewall borrada: $($d.DisplayName)" 'ReglaBorrada' $d
+}
+
+function Restore-FirewallRule($D) {
+    $p = @{ Name = $D.Name; DisplayName = $D.DisplayName; Direction = $D.Direction; Action = $D.Action; ErrorAction = 'Stop' }
+    if ($D.Description) { $p.Description = $D.Description }
+    if ($D.Profile -and $D.Profile -ne 'Any') { $p.Profile = ($D.Profile -split ',\s*') }
+    if ($D.Program -and $D.Program -ne 'Any') { $p.Program = $D.Program }
+    if ($D.Protocol -and $D.Protocol -ne 'Any') {
+        $p.Protocol = $D.Protocol
+        $lp = @($D.LocalPort | Where-Object { $_ -and $_ -ne 'Any' }); if ($lp.Count -gt 0) { $p.LocalPort = $lp }
+        $rp = @($D.RemotePort | Where-Object { $_ -and $_ -ne 'Any' }); if ($rp.Count -gt 0) { $p.RemotePort = $rp }
+    }
+    $ra = @($D.RemoteAddress | Where-Object { $_ -and $_ -ne 'Any' }); if ($ra.Count -gt 0) { $p.RemoteAddress = $ra }
+    if ($D.Enabled -eq 'False') { $p.Enabled = 'False' }
+    New-NetFirewallRule @p | Out-Null
+}
+
+# --- Ventana ---
+function Get-NetView {
+    if ($script:UI.RbNetPorts.IsChecked) { return 'ports' }
+    if ($script:UI.RbNetRules.IsChecked) { return 'rules' }
+    return 'conn'
+}
+
+function Update-NetGrid {
+    $view = Get-NetView
+    $cols = $script:UI.GridNet.Columns
+    switch ($view) {
+        'conn'  { $cols[1].Header = 'Programa'; $cols[2].Header = 'Destino'; $cols[3].Header = 'Puerto y estado' }
+        'ports' { $cols[1].Header = 'Programa'; $cols[2].Header = 'Puerto'; $cols[3].Header = 'Quién puede conectarse' }
+        'rules' { $cols[1].Header = 'Regla'; $cols[2].Header = 'Tipo'; $cols[3].Header = 'A qué afecta' }
+    }
+    $t = New-Table @('Id', 'Orden:int', 'Riesgo', 'Programa', 'A', 'B', 'Firma', 'Ruta', 'Estado')
+    $script:NetById = @{}
+    $items = @()
+    if ($script:NetData) {
+        switch ($view) { 'conn' { $items = @($script:NetData.Conexiones) } 'ports' { $items = @($script:NetData.Puertos) } 'rules' { $items = @($script:NetData.Reglas) } }
+    }
+    foreach ($x in $items) {
+        $script:NetById[[string]$x.Id] = $x
+        $r = $t.NewRow()
+        $r['Id'] = $x.Id; $r['Orden'] = (Get-RiskOrder $x.Riesgo); $r['Riesgo'] = $x.Riesgo; $r['Programa'] = $x.Programa
+        $r['A'] = $x.A; $r['B'] = $x.B; $r['Firma'] = $x.Firma; $r['Ruta'] = $x.Ruta; $r['Estado'] = $x.Estado
+        $t.Rows.Add($r)
+    }
+    $t.DefaultView.Sort = 'Orden ASC, Programa ASC'
+    $script:NetTable = $t
+    $script:UI.GridNet.ItemsSource = $t.DefaultView
+    Set-NetFilter
+    Show-NetDetail
+}
+
+function Set-NetFilter {
+    if (-not $script:NetTable) { return }
+    if ($script:UI.ChkNetRisk.IsChecked) { $script:NetTable.DefaultView.RowFilter = "Riesgo <> 'Normal'" } else { $script:NetTable.DefaultView.RowFilter = '' }
+}
+
+function Show-NetSummary {
+    $d = $script:NetData
+    if (-not $d) { return }
+    $seg = @()
+    foreach ($s in $d.Resumen) {
+        if ($s.Estado -eq 'Problema') { $seg += S-B ('Problema: ') } elseif ($s.Estado -eq 'Atención') { $seg += S-B ('Atención: ') }
+        $seg += S-N ($s.Texto + "`n")
+    }
+    $cs = @($d.Conexiones | Where-Object { $_.Riesgo -eq 'Sospechoso' }).Count; $cr = @($d.Conexiones | Where-Object { $_.Riesgo -eq 'Revisar' }).Count
+    $ps = @($d.Puertos | Where-Object { $_.Riesgo -ne 'Normal' }).Count
+    $rs = @($d.Reglas | Where-Object { $_.Riesgo -ne 'Normal' }).Count
+    $how = 'en este momento'; if ($d.Vigilado -gt 0) { $how = "durante $($d.Vigilado) segundos" }
+    $seg += S-N "`n"
+    $seg += S-B "Conexiones ($how): "; $seg += S-N ("$(@($d.Conexiones).Count) en total; " + (Join-Counts @(@($cs, 'sospechosa', 'sospechosas'), @($cr, 'a revisar', 'a revisar')) 'ninguna sospechosa') + ".`n")
+    $seg += S-B 'Puertos abiertos: '; $seg += S-N ("$(@($d.Puertos).Count); " + (Join-Counts @(,@($ps, 'a revisar', 'a revisar')) 'ninguno a revisar') + ".`n")
+    $seg += S-B 'Reglas del firewall añadidas por programas o por ti: '; $seg += S-N ("$(@($d.Reglas).Count); " + (Join-Counts @(,@($rs, 'a revisar', 'a revisar')) 'ninguna a revisar') + '.')
+    Set-Detail $script:UI.TxtNetSummary $seg
+}
+
+function Get-SelectedNet {
+    $sel = $script:UI.GridNet.SelectedItem
+    if (-not $sel) { return $null }
+    $id = [string]$sel.Row['Id']
+    if ($script:NetById.ContainsKey($id)) { return $script:NetById[$id] }
+    return $null
+}
+
+function Show-NetDetail {
+    $x = Get-SelectedNet
+    foreach ($b in @('BtnNetKill', 'BtnNetBlock', 'BtnNetRuleOff', 'BtnNetRuleDel', 'BtnNetOpen', 'BtnNetSearch', 'BtnNetVT', 'BtnNetIP')) { $script:UI[$b].IsEnabled = $false }
+    $view = Get-NetView
+    $isRule = ($view -eq 'rules')
+    foreach ($b in @('BtnNetKill', 'BtnNetBlock')) { $script:UI[$b].Visibility = $(if ($isRule) { 'Collapsed' } else { 'Visible' }) }
+    foreach ($b in @('BtnNetRuleOff', 'BtnNetRuleDel')) { $script:UI[$b].Visibility = $(if ($isRule) { 'Visible' } else { 'Collapsed' }) }
+    $script:UI.BtnNetIP.Visibility = $(if ($view -eq 'conn') { 'Visible' } else { 'Collapsed' })
+    if (-not $x) {
+        if (-not $script:NetData) { $t = 'Pulsa "Analizar la red" para ver qué programas se conectan a internet, qué puertos están abiertos y las reglas del firewall.' }
+        else { $t = 'Selecciona una fila para ver aquí qué es y por qué está marcada.' }
+        Set-Detail $script:UI.TxtNetDetail @((S-N $t))
+        return
+    }
+    $seg = @()
+    if ($isRule) {
+        $seg += S-B ($x.Programa + "`n")
+        $seg += S-N ("$($x.A) · $($x.B) · perfiles: $($x.Perfiles) · $($x.Estado)`n")
+        if ($x.Descripcion) { $seg += S-N ($x.Descripcion + "`n") }
+        if ($x.Ruta) { $seg += S-B 'Programa: '; $seg += S-N ("$($x.Ruta) ($($x.Firma))`n") }
+    } else {
+        $seg += S-B ($x.Programa + ' (PID ' + $x.ProcId + ")`n")
+        if ($view -eq 'conn') { $seg += S-B 'Se conecta a: '; $seg += S-N ("$($x.A), puerto $($x.B)`n") }
+        else { $seg += S-B 'Puerto: '; $seg += S-N ("$($x.A). $($x.B).`n") }
+        if ($x.Ruta) { $seg += S-B 'Archivo: '; $seg += S-N ($x.Ruta + "`n") }
+        $sigText = $x.Firma; if ($x.Editor) { $sigText += ' (' + $x.Editor + ')' }
+        $seg += S-B 'Firma digital: '; $seg += S-N ($sigText + "`n")
+    }
+    $seg += S-N "`n"
+    if (@($x.Motivos).Count -gt 0) {
+        $seg += S-B "Por qué está marcado:`n"
+        foreach ($m in $x.Motivos) { $seg += S-N ('  - ' + $m + "`n") }
+        $seg += S-N "`n"
+    }
+    $seg += S-B 'Recomendación: '
+    if ($isRule) {
+        switch ($x.Riesgo) {
+            'Sospechoso' { $seg += S-N 'Si no sabes de dónde sale, desactívala (o bórrala). Se puede deshacer desde la pestaña Deshacer.' }
+            'Revisar'    { $seg += S-N 'No es peligrosa por sí misma, pero conviene quitarla si no la necesitas.' }
+            default      { $seg += S-N 'Es una regla normal que añadió un programa instalado (o tú).' }
+        }
+    } else {
+        switch ($x.Riesgo) {
+            'Sospechoso' { $seg += S-N 'Compruébalo con "VirusTotal" o "Buscar en internet". Si es malware, bloquéalo en el firewall, finaliza el proceso y busca en Inicio automático qué lo arranca.' }
+            'Revisar'    { $seg += S-N 'Probablemente sea legítimo. Comprueba que reconoces el programa y el sitio al que se conecta.' }
+            default      { $seg += S-N 'No hay nada raro.' }
+        }
+    }
+    Set-Detail $script:UI.TxtNetDetail $seg
+    $script:UI.BtnNetSearch.IsEnabled = $true
+    $script:UI.BtnNetOpen.IsEnabled = [bool]($x.Ruta -and $x.Existe)
+    $script:UI.BtnNetVT.IsEnabled = [bool]($x.Ruta -and $x.Existe)
+    if ($isRule) {
+        $script:UI.BtnNetRuleOff.IsEnabled = ($x.Estado -eq 'Activada')
+        $script:UI.BtnNetRuleDel.IsEnabled = $true
+    } else {
+        $script:UI.BtnNetKill.IsEnabled = ($x.ProcId -gt 4)
+        $script:UI.BtnNetBlock.IsEnabled = [bool]($x.Ruta -and $x.Existe)
+        $script:UI.BtnNetIP.IsEnabled = [bool]$x.Ip
+    }
+}
+
+function Start-NetScan([int]$Seconds = 0) {
+    $script:SigCache = @{}
+    $script:InstalledProgs = $null
+    $msg = 'Analizando la red...'
+    if ($Seconds -gt 0) { $msg = "Vigilando las conexiones durante $Seconds segundos..." }
+    Start-Background $msg { param($s) Get-NetworkScan $s } {
+        param($r)
+        $script:NetData = @($r)[0]
+        Update-NetGrid
+        Show-NetSummary
+        $d = $script:NetData
+        $bad = @(@($d.Conexiones) + @($d.Puertos) + @($d.Reglas) | Where-Object { $_.Riesgo -eq 'Sospechoso' }).Count
+        Clear-Busy ("Red: $(@($d.Conexiones).Count) conexiones, $(@($d.Puertos).Count) puertos abiertos y $(@($d.Reglas).Count) reglas revisadas; $bad sospechoso(s).")
+    } @($Seconds)
+}
+
+function Invoke-NetAction([string]$What) {
+    $x = Get-SelectedNet
+    if (-not $x) { return }
+    switch ($What) {
+        'kill' {
+            if (-not (Ask-YesNo "¿Finalizar el proceso $($x.Programa) (PID $($x.ProcId))?`n`nSe cerrará a la fuerza y se perderá lo que no esté guardado en ese programa.")) { return }
+            Stop-Process -Id $x.ProcId -Force -ErrorAction Stop
+            Add-ChangeLog 'Red' "Proceso finalizado: $($x.Programa) ($($x.Ruta))" 'NoReversible' @{}
+            $script:UI.TxtStatus.Text = "Proceso finalizado: $($x.Programa)"
+        }
+        'block' {
+            if (-not (Ask-YesNo "¿Bloquear la conexión a internet de $([IO.Path]::GetFileName($x.Ruta))?`n`nSe creará una regla en el firewall de Windows para que este programa no pueda conectarse a nada. Si lo necesitas, quítala desde la pestaña Deshacer.`n`n$($x.Ruta)")) { return }
+            Confirm-FirstChange
+            [void](Add-BlockRuleLogged $x.Ruta)
+            $script:UI.TxtStatus.Text = "Bloqueado en el firewall: $([IO.Path]::GetFileName($x.Ruta))"
+        }
+        'ruleoff' {
+            if (-not (Ask-YesNo "¿Desactivar la regla del firewall `"$($x.Programa)`"?`n`nSe puede volver a activar desde la pestaña Deshacer.")) { return }
+            Confirm-FirstChange
+            Disable-FirewallRuleLogged $x.RuleName $x.Programa
+            $x.Estado = 'Desactivado'; $x.Riesgo = 'Normal'; $x.Motivos = @()
+            Update-NetGrid
+            $script:UI.TxtStatus.Text = "Regla desactivada: $($x.Programa)"
+        }
+        'ruledel' {
+            if (-not (Ask-YesNo "¿Borrar la regla del firewall `"$($x.Programa)`"?`n`nSe guarda una copia para poder volver a crearla desde la pestaña Deshacer." 'Warning')) { return }
+            Confirm-FirstChange
+            Remove-FirewallRuleLogged $x.RuleName
+            $script:NetData.Reglas = @($script:NetData.Reglas | Where-Object { $_.Id -ne $x.Id })
+            Update-NetGrid
+            $script:UI.TxtStatus.Text = "Regla borrada: $($x.Programa)"
+        }
+        'open'   { Open-Location $x.Ruta }
+        'search' { if ($x.Vista -eq 'conn' -and $x.Host) { Search-Web $x.Host '' } else { Search-Web $x.Programa $x.Ruta } }
+        'vt'     { Open-VirusTotal $x.Ruta }
+        'ip'     { Start-Process ('https://www.virustotal.com/gui/ip-address/' + [uri]::EscapeDataString($x.Ip)) }
+    }
+    Update-UndoGrid
+}
+
+# ----------------------------------------------------------------------------------------------
 #  Módulo: Seguridad
 # ----------------------------------------------------------------------------------------------
 function Get-HostsAnalysis([string[]]$Lines) {
@@ -1235,6 +1704,25 @@ $script:Xaml = @'
       </Style.Triggers>
     </Style>
 
+    <Style x:Key="Segment" TargetType="RadioButton">
+      <Setter Property="Foreground" Value="#17212B"/>
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="RadioButton">
+            <Border x:Name="Bd" Background="White" BorderBrush="#C3CDD6" BorderThickness="1" CornerRadius="4" Padding="14,6" Margin="0,0,6,8">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#9FAEBB"/></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="#E1F5EF"/><Setter TargetName="Bd" Property="BorderBrush" Value="#0E9C78"/><Setter Property="Foreground" Value="#0B7A5E"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderThickness" Value="2"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="Detail" TargetType="Border">
       <Setter Property="Background" Value="White"/>
       <Setter Property="BorderBrush" Value="#D9E0E6"/>
@@ -1439,6 +1927,56 @@ $script:Xaml = @'
                 <Button x:Name="BtnProcOpen" Content="Abrir ubicación"/>
                 <Button x:Name="BtnProcSearch" Content="Buscar en internet"/>
                 <Button x:Name="BtnProcVT" Content="Comprobar en VirusTotal" ToolTip="Abre VirusTotal con la huella del archivo (no se sube el archivo)."/>
+              </WrapPanel>
+            </Grid>
+          </Border>
+        </Grid>
+      </TabItem>
+
+      <TabItem Header="Red" Tag="&#xE774;">
+        <Grid>
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+          </Grid.RowDefinitions>
+          <StackPanel Grid.Row="0"><TextBlock Text="Red" Style="{StaticResource PageTitle}"/><TextBlock x:Name="TxtNetIntro" Style="{StaticResource Intro}"/></StackPanel>
+          <WrapPanel Grid.Row="1">
+            <Button x:Name="BtnNetScan" Tag="scan" Style="{StaticResource Primary}" Content="Analizar la red"/>
+            <Button x:Name="BtnNetWatch" Tag="scan" Content="Vigilar 60 segundos" ToolTip="Apunta todo lo que se conecta durante un minuto, aunque sea un instante. Deja el PC sin tocar mientras tanto."/>
+          </WrapPanel>
+          <Border Grid.Row="2" Style="{StaticResource Detail}" Margin="0,0,0,12">
+            <TextBlock x:Name="TxtNetSummary" TextWrapping="Wrap" Foreground="#17212B" LineHeight="20" Text="Pulsa &quot;Analizar la red&quot; para empezar."/>
+          </Border>
+          <WrapPanel Grid.Row="3">
+            <RadioButton x:Name="RbNetConn" GroupName="NetView" Style="{StaticResource Segment}" Content="Conexiones" IsChecked="True"/>
+            <RadioButton x:Name="RbNetPorts" GroupName="NetView" Style="{StaticResource Segment}" Content="Puertos abiertos"/>
+            <RadioButton x:Name="RbNetRules" GroupName="NetView" Style="{StaticResource Segment}" Content="Reglas del firewall"/>
+            <CheckBox x:Name="ChkNetRisk" Content="Mostrar solo lo que conviene revisar" Margin="12,6,16,8"/>
+          </WrapPanel>
+          <DataGrid x:Name="GridNet" Grid.Row="4" RowStyle="{StaticResource RiskRow}">
+            <DataGrid.Columns>
+              <DataGridTextColumn Header="Riesgo" Binding="{Binding Riesgo}" Width="95"/>
+              <DataGridTextColumn Header="Programa" Binding="{Binding Programa}" Width="200"/>
+              <DataGridTextColumn Header="Destino" Binding="{Binding A}" Width="260"/>
+              <DataGridTextColumn Header="Puerto y estado" Binding="{Binding B}" Width="230"/>
+              <DataGridTextColumn Header="Firma" Binding="{Binding Firma}" Width="120"/>
+              <DataGridTextColumn Header="Archivo" Binding="{Binding Ruta}" Width="*"/>
+            </DataGrid.Columns>
+          </DataGrid>
+          <Border Grid.Row="5" Style="{StaticResource Detail}">
+            <Grid>
+              <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
+              <ScrollViewer Grid.Column="0" MaxHeight="200" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
+                <TextBlock x:Name="TxtNetDetail" TextWrapping="Wrap" Foreground="#17212B" LineHeight="20"/>
+              </ScrollViewer>
+              <WrapPanel Grid.Column="1" VerticalAlignment="Top">
+                <Button x:Name="BtnNetBlock" Content="Bloquear en el firewall" ToolTip="Crea una regla para que este programa no pueda conectarse a internet. Se quita desde Deshacer."/>
+                <Button x:Name="BtnNetKill" Style="{StaticResource Danger}" Content="Finalizar proceso"/>
+                <Button x:Name="BtnNetRuleOff" Content="Desactivar regla"/>
+                <Button x:Name="BtnNetRuleDel" Style="{StaticResource Danger}" Content="Borrar regla"/>
+                <Button x:Name="BtnNetOpen" Content="Abrir ubicación"/>
+                <Button x:Name="BtnNetSearch" Content="Buscar en internet"/>
+                <Button x:Name="BtnNetVT" Content="Comprobar en VirusTotal" ToolTip="Abre VirusTotal con la huella del archivo (no se sube el archivo)."/>
+                <Button x:Name="BtnNetIP" Content="Comprobar la IP" ToolTip="Abre VirusTotal con la dirección IP de destino, para ver si está en listas de sitios peligrosos."/>
               </WrapPanel>
             </Grid>
           </Border>
@@ -1659,6 +2197,7 @@ function Get-IntroTexts {
         Sec   = 'Revisa los puntos que suele atacar el malware: el antivirus y sus exclusiones, bloqueos del sistema, el firewall, el archivo hosts... Haz clic en una comprobación para ver qué significa y, si hay un problema, pulsa el botón de la derecha para solucionarlo.'
         Clean = 'Quita lo que Windows trae y casi nadie usa: apps preinstaladas, anuncios del menú Inicio y de la pantalla de bloqueo, y la recopilación de datos. Pulsa "Limpieza recomendada" para hacerlo de una vez, o marca solo lo que quieras. Cada opción explica qué hace, y todo se puede deshacer desde la pestaña Deshacer.'
         Game  = 'Ajustes de Windows que mejoran la experiencia de juego. Pulsa "Optimizar automáticamente" para activar de una vez todos los recomendados, o marca solo los que quieras. Cada tarjeta explica qué hace y cuánto mejora, y todo se puede deshacer desde la pestaña Deshacer. Arriba verás si la RAM, el driver de la gráfica o la pantalla están rindiendo al máximo: eso no se cambia desde Windows, pero te explicamos cómo hacerlo.'
+        Net   = 'Muestra qué programas se conectan a internet y a dónde, qué puertos están abiertos para que otros equipos se conecten a este PC, y las reglas que los programas han añadido al firewall. Se marca lo típico del malware: conexiones a servidores de minería, programas sin firma que se conectan desde carpetas raras o reglas que bloquean al antivirus. Con "Vigilar 60 segundos" se pillan también los programas que se conectan solo un instante.'
         Report = 'Crea un resumen de tu PC en una página que se abre en el navegador: los componentes y la versión de Windows, el estado de seguridad, lo que arranca solo y lo que conviene revisar, el estado para jugar y los ajustes que ha hecho RigWarden. Sirve para guardarlo o para mandárselo a alguien que te esté ayudando. Se guarda en tu Escritorio y no se envía a ningún sitio.'
         Apps  = 'Instala de una vez los programas que suele necesitar un PC recién estrenado: navegadores, tiendas de juegos, Discord... Marca los que quieras (cada uno explica para qué sirve) y pulsa "Instalar seleccionados". Se descargan de su fuente oficial a través de winget, el instalador de programas de Microsoft. Pulsa "Comprobar instalados y actualizaciones" para ver cuáles tienes ya y cuáles tienen una versión nueva.'
         Undo  = 'Cada cambio que haces con esta herramienta queda apuntado aquí junto con una copia de seguridad, para poder deshacerlo. Además, puedes crear un punto de restauración de Windows: una "foto" del sistema a la que volver si algo sale mal.'
@@ -1689,6 +2228,14 @@ Los programas serios llevan una firma digital, como un sello, que demuestra qui�
   Reactivar: deshace una desactivación.
   Eliminar: lo borra, guardando antes una copia. Úsalo solo si estás seguro de que es malware o un resto.
   Buscar en internet / VirusTotal: para averiguar qué es. VirusTotal analiza el archivo con más de 70 antivirus; esta herramienta solo envía su huella (un código que lo identifica), no el archivo.
+
+== Red ==
+
+La pestaña Red muestra tres cosas: las conexiones (qué programa se conecta a qué servidor y por qué puerto), los puertos abiertos (qué programas aceptan conexiones de otros equipos) y las reglas del firewall que han añadido los programas o tú (las cientos de reglas propias de Windows se dejan fuera porque son normales).
+
+Se marca lo típico del malware: conexiones a los puertos de los servidores de minería, herramientas de Windows que el malware usa para descargar cosas, programas sin firma en carpetas raras, reglas que bloquean al antivirus o que abren el PC por completo. Desde ahí puedes bloquear un programa en el firewall, desactivar o borrar una regla (todo se deshace desde Deshacer) y comprobar en VirusTotal el archivo o la dirección IP.
+
+Lo que no hace: medir cuántos megas gasta cada programa. Windows no lo da sin instalar drivers de captura de red, y RigWarden no instala nada.
 
 == Informe ==
 
@@ -4624,6 +5171,7 @@ function Start-RigWarden {
     $script:UI.TxtSecIntro.Text  = $intro.Sec
     $script:UI.TxtCleanIntro.Text = $intro.Clean
     $script:UI.TxtReportIntro.Text = $intro.Report
+    $script:UI.TxtNetIntro.Text = $intro.Net
     $script:UI.TxtGameIntro.Text = $intro.Game
     $script:UI.TxtAppsIntro.Text = $intro.Apps
     $script:UI.TxtUndoIntro.Text = $intro.Undo
@@ -4673,6 +5221,22 @@ function Start-RigWarden {
     $script:UI.BtnUpdateNotes.Add_Click({ Invoke-Safe { if ($script:UpdateInfo) { Start-Process $script:UpdateInfo.Url } } })
     $script:UI.BtnUpdateNow.Add_Click({ Invoke-Safe { Start-SelfUpdate } })
     $script:UI.Window.Add_ContentRendered({ Invoke-Safe { Start-UpdateCheck } })
+
+    # Red
+    $script:UI.BtnNetScan.Add_Click({ Invoke-Safe { Start-NetScan 0 } })
+    $script:UI.BtnNetWatch.Add_Click({ Invoke-Safe { Start-NetScan 60 } })
+    foreach ($rb in @('RbNetConn', 'RbNetPorts', 'RbNetRules')) { $script:UI[$rb].Add_Checked({ Invoke-Safe { Update-NetGrid } }) }
+    $script:UI.ChkNetRisk.Add_Click({ Invoke-Safe { Set-NetFilter } })
+    $script:UI.GridNet.Add_SelectionChanged({ Invoke-Safe { Show-NetDetail } })
+    $script:UI.BtnNetKill.Add_Click({ Invoke-Safe { Invoke-NetAction 'kill' } })
+    $script:UI.BtnNetBlock.Add_Click({ Invoke-Safe { Invoke-NetAction 'block' } })
+    $script:UI.BtnNetRuleOff.Add_Click({ Invoke-Safe { Invoke-NetAction 'ruleoff' } })
+    $script:UI.BtnNetRuleDel.Add_Click({ Invoke-Safe { Invoke-NetAction 'ruledel' } })
+    $script:UI.BtnNetOpen.Add_Click({ Invoke-Safe { Invoke-NetAction 'open' } })
+    $script:UI.BtnNetSearch.Add_Click({ Invoke-Safe { Invoke-NetAction 'search' } })
+    $script:UI.BtnNetVT.Add_Click({ Invoke-Safe { Invoke-NetAction 'vt' } })
+    $script:UI.BtnNetIP.Add_Click({ Invoke-Safe { Invoke-NetAction 'ip' } })
+    Show-NetDetail
 
     # Informe
     $script:UI.BtnReport.Add_Click({ Invoke-Safe { Start-PcReport } })

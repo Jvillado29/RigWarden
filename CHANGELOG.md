@@ -1,5 +1,16 @@
 # Cambios
 
+## 0.9.0 · 01/01/2027
+
+Nueva pestaña **Red**:
+
+- **Conexiones:** qué programa se conecta a qué servidor (con su nombre cuando Windows lo conoce) y por qué puerto. Se marcan las conexiones a puertos de servidores de minería, a la red Tor, las herramientas de Windows que usa el malware para descargar cosas (mshta, regsvr32, certutil...) y los intérpretes de scripts con conexiones abiertas, además de lo que ya marcaba la pestaña Procesos.
+- **Vigilar 60 segundos:** apunta todo lo que se conecta durante un minuto, para pillar a los programas que se conectan solo un instante.
+- **Puertos abiertos:** qué programas aceptan conexiones desde la red o solo desde el propio PC. Avisa si está abierto el escritorio remoto, SSH, VNC o similares, y de programas sin firma que aceptan conexiones.
+- **Reglas del firewall:** solo las que han añadido programas o tú (se dejan fuera las cientos de Windows). Marca las que bloquean al antivirus, las que dejan entrar conexiones a programas en carpetas temporales o sin firma, las que abren todos los puertos y las de programas que ya no existen.
+- Acciones: bloquear un programa en el firewall, desactivar o borrar una regla (todo se deshace desde Deshacer), finalizar el proceso, comprobar el archivo o la IP de destino en VirusTotal.
+- Resumen arriba con el estado del firewall, el archivo hosts y el proxy.
+
 ## 0.8.2 · 31/12/2026
 
 - **Corregido:** "Actualizar ahora" decía "El archivo descargado no es RigWarden" aunque la descarga era correcta. La comprobación del archivo buscaba el texto equivocado. Si tienes la 0.8.0 o la 0.8.1, actualiza esta vez con el comando de instalación; a partir de la 0.8.2 el botón funciona.

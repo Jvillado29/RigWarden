@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión" src="https://img.shields.io/badge/versión-0.8.2-27D3A2">
+  <img alt="Versión" src="https://img.shields.io/badge/versión-0.9.0-27D3A2">
   <img alt="Windows 10 y 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4">
   <img alt="PowerShell 5.1+" src="https://img.shields.io/badge/PowerShell-5.1%2B-5391FE">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-green">
@@ -36,6 +36,7 @@ Acepta el aviso de Windows para darle permisos de administrador y se abrirá la 
 | --- | --- |
 | **Inicio automático** | Lista lo que arranca solo: registro, carpeta Inicio, tareas programadas, servicios, drivers y suscripciones WMI. Comprueba la **firma digital** de cada archivo, marca en colores lo sospechoso y explica el motivo. Para cada elemento eliges **Mantener**, **Desactivar** o **Eliminar**. |
 | **Procesos** | Mide durante 5 segundos qué programas consumen CPU, sin abrir el Administrador de tareas, para pillar a los mineros que se esconden. |
+| **Red** | Qué programas se conectan a internet y a dónde, qué puertos están abiertos y las reglas que los programas han añadido al firewall. Marca conexiones a servidores de minería, herramientas que usa el malware y reglas que bloquean al antivirus. Permite bloquear un programa, desactivar o borrar reglas y comprobar la IP en VirusTotal. |
 | **Seguridad** | Revisa el antivirus y sus **exclusiones**, bloqueos del sistema, programas sustituidos, Winlogon, firewall, control de cuentas, archivo hosts, proxy, Secure Boot y TPM. Si algo falla, un botón lo soluciona. |
 | **Limpieza** | Quita las apps preinstaladas que casi nadie usa (solo te enseña las que tienes, explicando cada una), desactiva anuncios, sugerencias, Bing en el menú Inicio, Widgets y la recopilación de datos, y libera espacio borrando archivos temporales. Botón de limpieza recomendada. Todo se puede deshacer. |
 | **Gaming** | Activa con un clic (o uno a uno) los ajustes de Windows que mejoran de verdad los juegos: modo de juego, programación de GPU por hardware, frecuencia variable, juegos en ventana optimizados, plan de alto rendimiento, sin grabación en segundo plano, sin aceleración del ratón y sin el aviso de Teclas especiales. Además revisa si la RAM, el driver de la gráfica, la frecuencia del monitor y el disco están al máximo. Todo se puede deshacer. |
