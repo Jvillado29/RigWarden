@@ -1,5 +1,12 @@
 # Cambios
 
+## 0.9.1 · 01/01/2027
+
+- **Tiempo de arranque** en la pestaña Inicio automático: al analizar, arriba aparece cuánto tardó el PC en arrancar la última vez, la media del último mes y si es un arranque rápido, normal o lento, según el propio registro de Windows.
+- Lo que Windows ha detectado que retrasa el arranque (programas, servicios, drivers), con cuántos segundos y cuántas veces. En la descripción de cada elemento de inicio automático se indica si es uno de ellos.
+- Consejo para reiniciar si Windows lleva más de una semana sin reiniciarse del todo (con el inicio rápido, apagar no cuenta).
+- El informe del PC incluye el tiempo de arranque y lo que más lo retrasa.
+
 ## 0.9.0 · 01/01/2027
 
 Nueva pestaña **Red**:

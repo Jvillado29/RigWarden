@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.9.0'
+$AppVersion = '0.9.1'
 # Repositorio oficial:
 # Rama "estable": solo cambia cuando se publica una versión que ha pasado las pruebas.
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/RigWarden/estable/RigWarden.ps1'
@@ -1853,7 +1853,7 @@ $script:Xaml = @'
       <TabItem Header="Inicio automático" Tag="&#xE7E8;">
         <Grid>
           <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/>
           </Grid.RowDefinitions>
           <StackPanel Grid.Row="0"><TextBlock Text="Inicio automático" Style="{StaticResource PageTitle}"/><TextBlock x:Name="TxtAutoIntro" Style="{StaticResource Intro}"/></StackPanel>
           <WrapPanel Grid.Row="1">
@@ -1863,7 +1863,10 @@ $script:Xaml = @'
             <TextBlock Text="Buscar:" Margin="0,6,6,8"/>
             <TextBox x:Name="TxtAutoSearch" Width="220" Margin="0,3,0,8" Padding="3"/>
           </WrapPanel>
-          <DataGrid x:Name="GridAuto" Grid.Row="2" RowStyle="{StaticResource RiskRow}">
+          <Border Grid.Row="2" Style="{StaticResource Detail}" Margin="0,0,0,12">
+            <TextBlock x:Name="TxtAutoBoot" TextWrapping="Wrap" Foreground="#17212B" LineHeight="20"/>
+          </Border>
+          <DataGrid x:Name="GridAuto" Grid.Row="3" RowStyle="{StaticResource RiskRow}">
             <DataGrid.Columns>
               <DataGridTextColumn Header="Riesgo" Binding="{Binding Riesgo}" Width="95"/>
               <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="125"/>
@@ -1875,7 +1878,7 @@ $script:Xaml = @'
               <DataGridTextColumn Header="Archivo" Binding="{Binding Ruta}" Width="*"/>
             </DataGrid.Columns>
           </DataGrid>
-          <Border Grid.Row="3" Style="{StaticResource Detail}">
+          <Border Grid.Row="4" Style="{StaticResource Detail}">
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
               <ScrollViewer Grid.Column="0" MaxHeight="210" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
@@ -2230,6 +2233,14 @@ Los programas serios llevan una firma digital, como un sello, que demuestra qui�
   Eliminar: lo borra, guardando antes una copia. Úsalo solo si estás seguro de que es malware o un resto.
   Buscar en internet / VirusTotal: para averiguar qué es. VirusTotal analiza el archivo con más de 70 antivirus; esta herramienta solo envía su huella (un código que lo identifica), no el archivo.
 
+== Tiempo de arranque ==
+
+Al pulsar "Analizar" en Inicio automático, arriba aparece cuánto tardó tu PC en arrancar la última vez y la media del último mes, según el propio registro de Windows. Se cuenta hasta que el escritorio está listo para usarse, incluidos los programas que arrancan solos.
+
+También se muestra lo que Windows ha detectado que retrasa el arranque (programas, servicios o drivers). Si alguno está en la tabla y no lo necesitas nada más encender, desactivarlo hará que el PC esté listo antes; en su descripción verás cuánto lo retrasa.
+
+Con el "inicio rápido" de Windows activado, apagar y encender no es un arranque completo, así que esos tiempos solo se apuntan al reiniciar.
+
 == Red ==
 
 La pestaña Red muestra tres cosas: las conexiones (qué programa se conecta a qué servidor y por qué puerto), los puertos abiertos (qué programas aceptan conexiones de otros equipos) y las reglas del firewall que han añadido los programas o tú (las cientos de reglas propias de Windows se dejan fuera porque son normales).
@@ -2470,6 +2481,167 @@ function Confirm-FirstChange {
     }
 }
 
+# ----------------------------------------------------------------------------------------------
+#  Módulo: tiempo de arranque (registro Diagnostics-Performance de Windows)
+# ----------------------------------------------------------------------------------------------
+$script:BootData = $null
+$script:BootKinds = @{ 101 = 'programa'; 102 = 'driver'; 103 = 'servicio'; 109 = 'dispositivo' }
+
+function Get-BootEventData($Event) {
+    # Los datos de estos eventos van con nombre (BootTime, Name, DegradationTime...). Se leen del XML por nombre.
+    $h = @{}
+    try {
+        $x = [xml]$Event.ToXml()
+        foreach ($d in @($x.Event.EventData.Data)) { if ($d.Name) { $h["$($d.Name)"] = "$($d.'#text')" } }
+    } catch { }
+    return $h
+}
+
+function ConvertTo-BootMs([string]$Value) {
+    $n = 0L
+    if ([long]::TryParse("$Value".Trim(), [ref]$n)) { return $n }
+    return -1L
+}
+
+function ConvertFrom-BootEvents([object[]]$Events) {
+    # Cada evento: @{ Id; Fecha; Datos = @{...} }. Devuelve los arranques y lo que los retrasó, agrupado.
+    $boots = @(); $slow = @{}
+    foreach ($ev in @($Events)) {
+        if (-not $ev) { continue }
+        $d = $ev.Datos; if (-not $d) { $d = @{} }
+        if ([int]$ev.Id -eq 100) {
+            $ms = ConvertTo-BootMs $d['BootTime']
+            # Se descartan valores imposibles (arranques de más de 30 minutos suelen ser equipos que se quedaron esperando).
+            if ($ms -le 0 -or $ms -gt 1800000) { continue }
+            $main = ConvertTo-BootMs $d['MainPathBootTime']; $post = ConvertTo-BootMs $d['BootPostBootTime']
+            $boots += [pscustomobject]@{ Fecha = [datetime]$ev.Fecha; Segundos = [math]::Round($ms / 1000, 1); Principal = [math]::Round([math]::Max($main, 0) / 1000, 1); Posterior = [math]::Round([math]::Max($post, 0) / 1000, 1) }
+            continue
+        }
+        if (-not $script:BootKinds.ContainsKey([int]$ev.Id)) { continue }
+        $deg = ConvertTo-BootMs $d['DegradationTime']
+        if ($deg -lt 500) { continue }
+        $file = "$($d['Name'])".Trim()
+        $friendly = "$($d['FriendlyName'])".Trim()
+        if (-not $file -and -not $friendly) { continue }
+        $leaf = $file
+        try { if ($file) { $leaf = [IO.Path]::GetFileName($file) } } catch { }
+        $key = ("$($ev.Id)|" + $(if ($file) { $file } else { $friendly })).ToLowerInvariant()
+        if (-not $slow.ContainsKey($key)) {
+            $label = $friendly; if (-not $label) { $label = $leaf }
+            $slow[$key] = [pscustomobject]@{ Nombre = $label; Archivo = $file; Hoja = "$leaf".ToLowerInvariant(); Tipo = $script:BootKinds[[int]$ev.Id]; Veces = 0; TotalMs = 0L; MaxMs = 0L; Ultima = [datetime]$ev.Fecha }
+        }
+        $s = $slow[$key]
+        $s.Veces++; $s.TotalMs += $deg
+        if ($deg -gt $s.MaxMs) { $s.MaxMs = $deg }
+        if ([datetime]$ev.Fecha -gt $s.Ultima) { $s.Ultima = [datetime]$ev.Fecha }
+    }
+    $list = @($slow.Values | ForEach-Object {
+        [pscustomobject]@{ Nombre = $_.Nombre; Archivo = $_.Archivo; Hoja = $_.Hoja; Tipo = $_.Tipo; Veces = $_.Veces; Media = [math]::Round($_.TotalMs / $_.Veces / 1000, 1); Max = [math]::Round($_.MaxMs / 1000, 1); Total = $_.TotalMs; Ultima = $_.Ultima }
+    } | Sort-Object Total -Descending)
+    return [pscustomobject]@{ Arranques = @($boots | Sort-Object Fecha -Descending); Lentos = $list }
+}
+
+function Get-BootRating([double]$Seconds) {
+    # Tiempo hasta que el escritorio está listo para usarse (incluye lo que arranca solo al entrar).
+    if ($Seconds -le 0) { return '' }
+    if ($Seconds -le 45) { return 'rápido' }
+    if ($Seconds -le 90) { return 'normal' }
+    if ($Seconds -le 150) { return 'algo lento' }
+    return 'lento'
+}
+
+function Get-BootPerformance([int]$Days = 30) {
+    $events = @(); $err = ''
+    try {
+        $raw = @(Get-WinEvent -FilterHashtable @{ LogName = 'Microsoft-Windows-Diagnostics-Performance/Operational'; Id = 100, 101, 102, 103, 109; StartTime = (Get-Date).AddDays(-$Days) } -ErrorAction Stop)
+        foreach ($r in $raw) { $events += [pscustomobject]@{ Id = $r.Id; Fecha = $r.TimeCreated; Datos = (Get-BootEventData $r) } }
+    } catch {
+        # "No hay eventos" no es un error: simplemente no se ha reiniciado del todo en ese tiempo.
+        if ("$($_.FullyQualifiedErrorId)" -notlike 'NoMatchingEventsFound*') { $err = $_.Exception.Message }
+    }
+    $p = ConvertFrom-BootEvents $events
+    $fast = $false
+    try { $fast = ((Get-ItemProperty -LiteralPath 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' -Name HiberbootEnabled -ErrorAction Stop).HiberbootEnabled -eq 1) } catch { }
+    $since = $null
+    try { $os = Get-CimInstance -ClassName Win32_OperatingSystem -ErrorAction Stop; if ($os.LastBootUpTime) { $since = [datetime]$os.LastBootUpTime } } catch { }
+    $boots = @($p.Arranques)
+    $avg = 0; if ($boots.Count -gt 0) { $avg = [math]::Round((($boots | Measure-Object Segundos -Average).Average), 1) }
+    $last = $null; if ($boots.Count -gt 0) { $last = $boots[0] }
+    return [pscustomobject]@{ Arranques = $boots; Ultimo = $last; Media = $avg; Lentos = @($p.Lentos); InicioRapido = $fast; EncendidoDesde = $since; Dias = $Days; Error = $err }
+}
+
+function Format-Seconds([double]$Seconds) {
+    if ($Seconds -lt 90) { return ("{0:0} s" -f $Seconds) }
+    $m = [math]::Floor($Seconds / 60); $s = [math]::Round($Seconds - $m * 60)
+    return ("{0} min {1:00} s" -f $m, $s)
+}
+
+function Get-BootSummaryText($B) {
+    # Una línea para el informe del PC.
+    if (-not $B) { return '' }
+    if ($B.Error) { return 'No se ha podido leer' }
+    if (-not $B.Ultimo) { return "Sin arranques completos apuntados en los últimos $($B.Dias) días" }
+    return "Último: $(Format-Seconds $B.Ultimo.Segundos) ($($B.Ultimo.Fecha.ToString('dd/MM/yyyy'))); media de $(@($B.Arranques).Count) arranques: $(Format-Seconds $B.Media) ($(Get-BootRating $B.Media))"
+}
+
+function Get-BootDelayFor($Entry) {
+    # Busca si este elemento de inicio automático aparece entre lo que retrasó el arranque.
+    if (-not $script:BootData -or -not $Entry) { return $null }
+    $leaf = ''; try { if ($Entry.Ruta) { $leaf = [IO.Path]::GetFileName("$($Entry.Ruta)").ToLowerInvariant() } } catch { }
+    $name = "$($Entry.Nombre)".ToLowerInvariant()
+    foreach ($s in @($script:BootData.Lentos)) {
+        if (($leaf -and $s.Hoja -eq $leaf -and $leaf -notin @('svchost.exe', 'rundll32.exe', 'explorer.exe')) -or ($name -and $s.Nombre.ToLowerInvariant() -eq $name)) { return $s }
+    }
+    return $null
+}
+
+function Show-BootInfo {
+    $b = $script:BootData
+    $seg = @()
+    if (-not $b) {
+        Set-Detail $script:UI.TxtAutoBoot @((S-B 'Arranque de Windows: '), (S-N 'pulsa "Analizar" para ver también cuánto tarda tu PC en arrancar y qué lo retrasa.'))
+        return
+    }
+    $seg += S-B 'Arranque de Windows: '
+    if ($b.Error) {
+        $seg += S-N "no se ha podido leer el registro de arranques de Windows ($($b.Error))."
+    } elseif (-not $b.Ultimo) {
+        $seg += S-N "Windows no ha apuntado ningún arranque completo en los últimos $($b.Dias) días."
+        if ($b.InicioRapido) { $seg += S-N ' Es normal si solo apagas y enciendes: con el inicio rápido activado, Windows no arranca de cero y estos tiempos solo se apuntan al reiniciar.' }
+    } else {
+        $n = @($b.Arranques).Count
+        $seg += S-N "el último arranque completo ($($b.Ultimo.Fecha.ToString('dd/MM/yyyy HH:mm'))) tardó "
+        $seg += S-B (Format-Seconds $b.Ultimo.Segundos)
+        if ($n -gt 1) { $seg += S-N " y la media de los últimos $($b.Dias) días es de "; $seg += S-B (Format-Seconds $b.Media); $seg += S-N " ($n arranques)" }
+        $seg += S-N ". Es un arranque $(Get-BootRating $b.Media). Se cuenta hasta que el escritorio está listo, incluidos los programas que arrancan solos."
+        $top = @($b.Lentos | Select-Object -First 4)
+        if ($top.Count -gt 0) {
+            $seg += S-N "`n"
+            $seg += S-B 'Lo que más lo ha retrasado: '
+            $parts = @()
+            foreach ($s in $top) {
+                $t = "$($s.Nombre) ($($s.Tipo)): +$(Format-Seconds $s.Media)"
+                if ($s.Veces -gt 1) { $t += " de media, $($s.Veces) veces" }
+                $parts += $t
+            }
+            $seg += S-N (($parts -join '; ') + '. Si alguno está en la tabla de abajo y no lo necesitas nada más encender, desactivarlo acelera el arranque.')
+        } else {
+            $seg += S-N ' Windows no ha detectado ningún programa, servicio ni driver que lo retrase.'
+        }
+    }
+    if ($b.EncendidoDesde) {
+        $days = [int]((Get-Date) - $b.EncendidoDesde).TotalDays
+        if ($days -ge 7) {
+            $seg += S-N "`n"
+            $seg += S-B 'Consejo: '
+            $txt = "Windows lleva $days días sin reiniciarse del todo."
+            if ($b.InicioRapido) { $txt += ' Con el inicio rápido activado, apagar no cuenta: hay que usar "Reiniciar".' }
+            $seg += S-N ($txt + ' Reiniciar de vez en cuando termina de instalar actualizaciones y libera memoria.')
+        }
+    }
+    Set-Detail $script:UI.TxtAutoBoot $seg
+}
+
 # --- Pestaña: Inicio automático ---------------------------------------------------------------
 function Update-AutoGrid {
     $t = New-Table @('Id', 'Orden:int', 'Riesgo', 'Tipo', 'Nombre', 'Estado', 'Editor', 'Firma', 'Revisado', 'Ruta')
@@ -2536,6 +2708,12 @@ function Show-AutoDetail {
         foreach ($mo in $e.Motivos) { $seg += S-N ('  - ' + $mo + "`n") }
         $seg += S-N "`n"
     }
+    $bd = Get-BootDelayFor $e
+    if ($bd) {
+        $t = "según Windows, ha retrasado el arranque unos $(Format-Seconds $bd.Media)"
+        if ($bd.Veces -gt 1) { $t += " de media ($($bd.Veces) veces en el último mes)" }
+        $seg += S-B 'Arranque: '; $seg += S-N ($t + ". Si no lo necesitas nada más encender, desactivarlo hará que el PC esté listo antes.`n`n")
+    }
     $seg += S-B 'Recomendación: '; $seg += S-N $script:RiskHelp[$e.Riesgo]
     if ($e.EsMicrosoft) { $seg += S-N "`n`nAviso: está firmado por Microsoft. Tocarlo puede hacer que Windows funcione mal." }
     Set-Detail $script:UI.TxtAutoDetail $seg
@@ -2553,11 +2731,18 @@ function Show-AutoDetail {
 function Start-AutoScan {
     $script:SigCache = @{}
     $script:InstalledProgs = $null
-    Start-Background 'Analizando...' { Get-AutostartEntries { param($m) Set-Busy $m } } {
+    Start-Background 'Analizando...' {
+        $list = @(Get-AutostartEntries { param($m) Set-Busy $m })
+        Set-Busy 'Leyendo los tiempos de arranque de Windows...'
+        [pscustomobject]@{ Lista = $list; Arranque = (Get-BootPerformance 30) }
+    } {
         param($r)
-        $script:AutoList = @($r)
+        $res = @($r)[0]
+        $script:AutoList = @($res.Lista)
+        $script:BootData = $res.Arranque
         Update-AutoGrid
         Clear-Busy $script:UI.TxtStatus.Text
+        Show-BootInfo
         Show-AutoDetail
     }
 }
@@ -4778,6 +4963,12 @@ function Get-PcHardware {
 function Get-PcReportData([bool]$IncludeProcesses) {
     Set-Busy 'Informe: leyendo el equipo...'
     $hw = @(Get-PcHardware)
+    Set-Busy 'Informe: leyendo los tiempos de arranque...'
+    $boot = Get-BootPerformance 30
+    $bt = Get-BootSummaryText $boot
+    if ($bt) { $hw += [pscustomobject]@{ Grupo = 'Sistema'; Nombre = 'Arranque de Windows'; Valor = $bt } }
+    $topSlow = @($boot.Lentos | Select-Object -First 3 | ForEach-Object { "$($_.Nombre) (+$(Format-Seconds $_.Media))" })
+    if ($topSlow.Count -gt 0) { $hw += [pscustomobject]@{ Grupo = 'Sistema'; Nombre = 'Lo que más retrasa el arranque'; Valor = ($topSlow -join ', ') } }
     Set-Busy 'Informe: comprobando la seguridad...'
     $sec = @(Get-SecurityChecks)
     Set-Busy 'Informe: comprobando el estado para jugar...'
@@ -5183,6 +5374,7 @@ function Start-RigWarden {
     # Inicio automático
     $script:UI.BtnAutoScan.Add_Click({ Invoke-Safe { Start-AutoScan } })
     $script:UI.GridAuto.Add_SelectionChanged({ Invoke-Safe { Show-AutoDetail } })
+    Show-BootInfo
     $script:UI.ChkAutoRisk.Add_Click({ Invoke-Safe { Set-AutoFilter } })
     $script:UI.ChkAutoHideReviewed.Add_Click({ Invoke-Safe { Set-AutoFilter } })
     $script:UI.TxtAutoSearch.Add_TextChanged({ Invoke-Safe { Set-AutoFilter } })

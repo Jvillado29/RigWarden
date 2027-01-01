@@ -108,6 +108,29 @@ Test-That ($epic -and $epic.Disponible -eq '1.3.93.0') 'Reconoce los identificad
 Test-That (-not (Find-AppUpgrade ([pscustomobject]@{ Id = 'VideoLAN.VLC' }))) 'No marca actualización en un programa que no la tiene'
 $script:AllUpgrades = @()
 
+Write-Section 'Tiempo de arranque'
+$d0 = Get-Date
+$evs = @(
+    [pscustomobject]@{ Id = 100; Fecha = $d0.AddDays(-1); Datos = @{ BootTime = '42000'; MainPathBootTime = '15000'; BootPostBootTime = '27000' } },
+    [pscustomobject]@{ Id = 100; Fecha = $d0.AddDays(-5); Datos = @{ BootTime = '58000'; MainPathBootTime = '20000'; BootPostBootTime = '38000' } },
+    [pscustomobject]@{ Id = 100; Fecha = $d0.AddDays(-6); Datos = @{ BootTime = '99999999' } },
+    [pscustomobject]@{ Id = 101; Fecha = $d0.AddDays(-1); Datos = @{ Name = 'Discord.exe'; FriendlyName = 'Discord'; DegradationTime = '6000' } },
+    [pscustomobject]@{ Id = 101; Fecha = $d0.AddDays(-5); Datos = @{ Name = 'Discord.exe'; FriendlyName = 'Discord'; DegradationTime = '4000' } },
+    [pscustomobject]@{ Id = 103; Fecha = $d0.AddDays(-5); Datos = @{ Name = 'Spooler'; FriendlyName = 'Cola de impresión'; DegradationTime = '2500' } },
+    [pscustomobject]@{ Id = 102; Fecha = $d0.AddDays(-5); Datos = @{ Name = 'C:\Windows\System32\drivers\x.sys'; FriendlyName = ''; DegradationTime = '200' } }
+)
+$bp = ConvertFrom-BootEvents $evs
+Test-That (@($bp.Arranques).Count -eq 2 -and $bp.Arranques[0].Segundos -eq 42) 'Se leen los arranques y se descartan los imposibles'
+Test-That (@($bp.Lentos).Count -eq 2 -and $bp.Lentos[0].Nombre -eq 'Discord' -and $bp.Lentos[0].Veces -eq 2 -and $bp.Lentos[0].Media -eq 5) 'Lo que retrasa el arranque se agrupa y se ignoran retrasos mínimos'
+Test-That ((Get-BootRating 30) -eq 'rápido' -and (Get-BootRating 70) -eq 'normal' -and (Get-BootRating 200) -eq 'lento') 'Valoración del tiempo de arranque'
+Test-That ((Format-Seconds 42) -eq '42 s' -and (Format-Seconds 125) -eq '2 min 05 s') 'Formato de los segundos'
+$script:BootData = [pscustomobject]@{ Lentos = @($bp.Lentos) }
+$de = Get-BootDelayFor ([pscustomobject]@{ Nombre = 'Discord'; Ruta = 'C:\Users\x\AppData\Local\Discord\app-1.0\Discord.exe' })
+Test-That ($de -and $de.Media -eq 5) 'Un elemento de inicio automático se relaciona con su retraso en el arranque'
+$script:BootData = $null
+$real = Get-BootPerformance 30
+Test-That ($real -and -not $real.Error) "Se lee el registro de arranques de Windows ($(@($real.Arranques).Count) arranques, $(@($real.Lentos).Count) retrasos)" "$($real.Error)"
+
 Write-Section 'Red: evaluación de riesgos'
 $norm = [pscustomobject]@{ Nivel = 'Normal'; Motivos = @(); Sig = [pscustomobject]@{ Estado = 'Firmado'; Existe = $true } }
 Test-That ((Get-ConnectionRisk 'svc.exe' 3333 'Normal' @()).Nivel -eq 'Sospechoso') 'Una conexión al puerto de minería 3333 es sospechosa'
@@ -297,6 +320,24 @@ if ($window) {
         $ok = (-not $err) -and $text -and ($text -notlike 'Selecciona*')
         Test-That $ok "$($tab.N): al seleccionar una fila aparece su descripción" "$err $diag texto: '$($text.Substring(0, [Math]::Min(60, $text.Length)))'"
     }
+
+    # Tiempo de arranque: el análisis de Inicio automático devuelve la lista y el arranque juntos.
+    $err = ''; $text = ''
+    try {
+        $ps = New-BackgroundPowerShell
+        [void]$ps.AddScript('[pscustomobject]@{ Lista = @(Get-AutostartEntries { param($m) Set-Busy $m }); Arranque = (Get-BootPerformance 30) }')
+        $res = @($ps.Invoke())[0]
+        $ps.Runspace.Dispose(); $ps.Dispose()
+        $script:BootData = $res.Arranque
+        Show-BootInfo
+        $text = (@($script:UI.TxtAutoBoot.Inlines) | ForEach-Object { $_.Text }) -join ''
+        $script:BootData = [pscustomobject]@{ Arranques = @($bp.Arranques); Ultimo = $bp.Arranques[0]; Media = 50; Lentos = @($bp.Lentos); InicioRapido = $true; EncendidoDesde = (Get-Date).AddDays(-12); Dias = 30; Error = '' }
+        Show-BootInfo
+        $text2 = (@($script:UI.TxtAutoBoot.Inlines) | ForEach-Object { $_.Text }) -join ''
+        if ($text2 -notmatch 'Discord' -or $text2 -notmatch '12 días' -or $text2 -notmatch 'normal') { $err = "texto de ejemplo incompleto: $text2" }
+        $script:BootData = $null
+    } catch { $err = $_.Exception.Message }
+    Test-That ((-not $err) -and @($res.Lista).Count -gt 0 -and $text -like 'Arranque de Windows:*') 'Inicio automático: se muestra el tiempo de arranque' "$err $text"
 
     # Red: análisis en segundo plano, tabla y descripción
     $err = ''; $text = ''
