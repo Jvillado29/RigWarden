@@ -1002,7 +1002,7 @@ function Get-NetworkScan([int]$WatchSeconds = 0) {
     }
 
     Set-Busy 'Red: revisando las reglas del firewall...'
-    $rules = @()
+    $rules = @(); $scanErr = @()
     try {
         $apps = @{}; foreach ($f in @(Get-NetFirewallApplicationFilter -ErrorAction Stop)) { $apps["$($f.InstanceID)"] = "$($f.Program)" }
         $pf = @{}; foreach ($f in @(Get-NetFirewallPortFilter -ErrorAction Stop)) { $pf["$($f.InstanceID)"] = $f }
@@ -1027,7 +1027,7 @@ function Get-NetworkScan([int]$WatchSeconds = 0) {
             $what = 'cualquier programa'; if ($prog -eq 'System') { $what = 'el sistema' } elseif ($prog -ne 'Any') { $what = [IO.Path]::GetFileName($progX) }
             $portTxt = 'todos los puertos'; if ($lp -ne 'Any') { $portTxt = "puertos $lp" }
             if ($proto -ne 'Any') { $portTxt = "$proto, $portTxt" }
-            $estado = 'Activada'; if (-not $active) { $estado = 'Desactivado' }
+            $estado = 'Activada'; if (-not $active) { $estado = 'Desactivada' }
             $rules += [pscustomobject]@{
                 Id = "r|$($r.Name)"; Vista = 'rules'; Riesgo = $rk.Nivel; Motivos = @($rk.Motivos); RuleName = "$($r.Name)"
                 Programa = "$($r.DisplayName)"; ProcId = 0; A = "$dir · $act"; B = "$what · $portTxt"
@@ -1035,7 +1035,7 @@ function Get-NetworkScan([int]$WatchSeconds = 0) {
                 Perfiles = "$($r.Profile)"; Descripcion = "$($r.Description)"
             }
         }
-    } catch { }
+    } catch { $scanErr += "No se pudieron leer las reglas del firewall: $($_.Exception.Message)" }
 
     Set-Busy 'Red: comprobando el firewall, el archivo hosts y el proxy...'
     $sum = @()
@@ -1057,7 +1057,7 @@ function Get-NetworkScan([int]$WatchSeconds = 0) {
         else { $sum += [pscustomobject]@{ Estado = 'Correcto'; Texto = 'No hay proxy configurado.' } }
     } catch { }
 
-    return [pscustomobject]@{ Conexiones = @($conns); Puertos = @($ports); Reglas = @($rules); Resumen = @($sum); Vigilado = $WatchSeconds; Fecha = Get-Date }
+    return [pscustomobject]@{ Conexiones = @($conns); Puertos = @($ports); Reglas = @($rules); Resumen = @($sum); Errores = @($scanErr); Vigilado = $WatchSeconds; Fecha = Get-Date }
 }
 
 # --- Acciones sobre el firewall (se apuntan y se pueden deshacer) ---
@@ -1159,6 +1159,7 @@ function Show-NetSummary {
     $seg += S-B "Conexiones ($how): "; $seg += S-N ("$(@($d.Conexiones).Count) en total; " + (Join-Counts @(@($cs, 'sospechosa', 'sospechosas'), @($cr, 'a revisar', 'a revisar')) 'ninguna sospechosa') + ".`n")
     $seg += S-B 'Puertos abiertos: '; $seg += S-N ("$(@($d.Puertos).Count); " + (Join-Counts @(,@($ps, 'a revisar', 'a revisar')) 'ninguno a revisar') + ".`n")
     $seg += S-B 'Reglas del firewall añadidas por programas o por ti: '; $seg += S-N ("$(@($d.Reglas).Count); " + (Join-Counts @(,@($rs, 'a revisar', 'a revisar')) 'ninguna a revisar') + '.')
+    foreach ($e in @($d.Errores)) { if ($e) { $seg += S-N "`n"; $seg += S-B 'Aviso: '; $seg += S-N "$e" } }
     Set-Detail $script:UI.TxtNetSummary $seg
 }
 

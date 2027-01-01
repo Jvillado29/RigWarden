@@ -144,9 +144,12 @@ try {
     Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
     $psn = New-BackgroundPowerShell
     [void]$psn.AddScript('Get-NetworkScan 0')
-    $scanR = @((@($psn.Invoke())[0]).Reglas | Where-Object { $_.RuleName -eq $rn })
+    $scanAll = @($psn.Invoke())[0]
+    $scanR = @($scanAll.Reglas | Where-Object { $_.RuleName -eq $rn })
+    if ($psn.Streams.Error.Count) { Write-Host ("    errores del análisis: " + (($psn.Streams.Error | Select-Object -First 3 | ForEach-Object { $_.ToString() }) -join ' | ')) }
+    Write-Host ("    reglas vistas: $(@($scanAll.Reglas).Count); " + (@($scanAll.Errores) -join ' | '))
     $psn.Runspace.Dispose(); $psn.Dispose()
-    Test-That ($scanR.Count -eq 1 -and $scanR[0].B -match '45123') 'El análisis de red encuentra las reglas añadidas por programas' "encontradas: $($scanR.Count) $($scanR[0].B)"
+    Test-That ($scanR.Count -eq 1 -and $scanR[0].B -match '45123') 'El análisis de red encuentra las reglas añadidas por programas' "encontradas: $($scanR.Count) $($scanR[0].B) $(@($scanAll.Errores) -join ' ')"
     $br = Add-BlockRuleLogged "$env:SystemRoot\System32\notepad.exe"
     $c3 = @(Read-JsonList $script:LogFile) | Where-Object { $_.Tipo -eq 'ReglaCreada' } | Select-Object -Last 1
     Undo-Change $c3
