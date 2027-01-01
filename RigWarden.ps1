@@ -1658,6 +1658,7 @@ $script:Xaml = @'
       <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource C_GridLine}"/>
       <Setter Property="Background" Value="{DynamicResource C_Surface}"/>
       <Setter Property="RowBackground" Value="{DynamicResource C_Surface}"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Text}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource C_Line}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="RowHeaderWidth" Value="0"/>
