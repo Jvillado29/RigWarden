@@ -141,6 +141,7 @@ try {
     $back = Get-NetFirewallRule -Name $rn -ErrorAction SilentlyContinue
     $bp = $back | Get-NetFirewallPortFilter
     Test-That ($gone -and $back -and (@($bp.LocalPort) -contains '45123')) 'Borrar una regla y volver a crearla igual desde Deshacer'
+    Add-Type -AssemblyName PresentationFramework, PresentationCore, WindowsBase
     $psn = New-BackgroundPowerShell
     [void]$psn.AddScript('Get-NetworkScan 0')
     $scanR = @((@($psn.Invoke())[0]).Reglas | Where-Object { $_.RuleName -eq $rn })
