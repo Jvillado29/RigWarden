@@ -1004,9 +1004,9 @@ function Get-NetworkScan([int]$WatchSeconds = 0) {
     Set-Busy 'Red: revisando las reglas del firewall...'
     $rules = @(); $scanErr = @()
     try {
-        $apps = @{}; foreach ($f in @(Get-NetFirewallApplicationFilter -ErrorAction Stop)) { $apps["$($f.InstanceID)"] = "$($f.Program)" }
-        $pf = @{}; foreach ($f in @(Get-NetFirewallPortFilter -ErrorAction Stop)) { $pf["$($f.InstanceID)"] = $f }
-        foreach ($r in @(Get-NetFirewallRule -ErrorAction Stop)) {
+        $apps = @{}; foreach ($f in @(Get-NetFirewallApplicationFilter -All -ErrorAction Stop)) { $apps["$($f.InstanceID)"] = "$($f.Program)" }
+        $pf = @{}; foreach ($f in @(Get-NetFirewallPortFilter -All -ErrorAction Stop)) { $pf["$($f.InstanceID)"] = $f }
+        foreach ($r in @(Get-NetFirewallRule -All -ErrorAction Stop)) {
             # Las reglas propias de Windows (grupo "@...") y las de apps de la Store se dejan fuera: son cientos y son normales.
             if ("$($r.Group)" -like '@*' -or "$($r.Owner)") { continue }
             $prog = $apps["$($r.InstanceID)"]; if (-not $prog) { $prog = 'Any' }
