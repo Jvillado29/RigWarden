@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img alt="Versión" src="https://img.shields.io/badge/versión-0.9.1-27D3A2">
+  <img alt="Versión" src="https://img.shields.io/badge/versión-0.10.0-27D3A2">
   <img alt="Windows 10 y 11" src="https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4">
   <img alt="PowerShell 5.1+" src="https://img.shields.io/badge/PowerShell-5.1%2B-5391FE">
   <img alt="Licencia MIT" src="https://img.shields.io/badge/licencia-MIT-green">
@@ -44,6 +44,8 @@ Acepta el aviso de Windows para darle permisos de administrador y se abrirá la 
 | **Deshacer** | Historial de todos los cambios con su copia de seguridad, para revertirlos uno a uno. También crea puntos de restauración de Windows. |
 | **Informe** | Crea una página con el resumen del PC (componentes, seguridad, lo que arranca solo, procesos, estado para jugar y ajustes aplicados) para guardarla o mandársela a quien te ayude. Oculta tu nombre de usuario y el del equipo si no dices lo contrario. |
 | **Ayuda** | Qué significan los colores, qué es la firma digital y qué hace cada botón. |
+
+Tema **claro u oscuro** (o el mismo que uses en Windows), con el botón de abajo en la barra lateral.
 
 ### Cómo se marca el riesgo
 

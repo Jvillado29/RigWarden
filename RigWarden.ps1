@@ -14,7 +14,7 @@
 #  Configuración
 # ----------------------------------------------------------------------------------------------
 $AppName    = 'RigWarden'
-$AppVersion = '0.9.1'
+$AppVersion = '0.10.0'
 # Repositorio oficial:
 # Rama "estable": solo cambia cuando se publica una versión que ha pasado las pruebas.
 $RepoRawUrl = 'https://raw.githubusercontent.com/Jvillado29/RigWarden/estable/RigWarden.ps1'
@@ -1556,7 +1556,7 @@ $script:Xaml = @'
 <Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         Title="RigWarden" Height="840" Width="1320" MinHeight="640" MinWidth="1080"
-        WindowStartupLocation="CenterScreen" Background="#EDF1F4" Foreground="#17212B"
+        WindowStartupLocation="CenterScreen" Background="{DynamicResource C_Window}" Foreground="{DynamicResource C_Text}"
         FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
         UseLayoutRounding="True" TextOptions.TextFormattingMode="Display">
   <Window.Resources>
@@ -1565,9 +1565,9 @@ $script:Xaml = @'
     <Style TargetType="Button">
       <Setter Property="Padding" Value="14,7"/>
       <Setter Property="Margin" Value="0,0,8,8"/>
-      <Setter Property="Background" Value="#FFFFFF"/>
-      <Setter Property="Foreground" Value="#17212B"/>
-      <Setter Property="BorderBrush" Value="#C3CDD6"/>
+      <Setter Property="Background" Value="{DynamicResource C_Surface}"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Text}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource C_Border}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
@@ -1589,8 +1589,8 @@ $script:Xaml = @'
         </Setter.Value>
       </Setter>
       <Style.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#F2F5F7"/><Setter Property="BorderBrush" Value="#9FAEBB"/></Trigger>
-        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="#E4E9ED"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource C_Hover}"/><Setter Property="BorderBrush" Value="{DynamicResource C_BorderHover}"/></Trigger>
+        <Trigger Property="IsPressed" Value="True"><Setter Property="Background" Value="{DynamicResource C_Pressed}"/></Trigger>
       </Style.Triggers>
     </Style>
     <Style x:Key="Primary" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
@@ -1604,15 +1604,15 @@ $script:Xaml = @'
       </Style.Triggers>
     </Style>
     <Style x:Key="Danger" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-      <Setter Property="Foreground" Value="#B4232F"/>
-      <Setter Property="BorderBrush" Value="#E3AEB3"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Bad}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource C_DangerLine}"/>
       <Style.Triggers>
-        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="#FCEDEE"/><Setter Property="BorderBrush" Value="#C9707A"/></Trigger>
+        <Trigger Property="IsMouseOver" Value="True"><Setter Property="Background" Value="{DynamicResource C_DangerHover}"/><Setter Property="BorderBrush" Value="{DynamicResource C_DangerLineHover}"/></Trigger>
       </Style.Triggers>
     </Style>
 
     <Style TargetType="CheckBox">
-      <Setter Property="Foreground" Value="#17212B"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Text}"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
@@ -1620,7 +1620,7 @@ $script:Xaml = @'
           <ControlTemplate TargetType="CheckBox">
             <Grid Background="Transparent">
               <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-              <Border x:Name="Box" Width="18" Height="18" CornerRadius="4" BorderThickness="1.5" BorderBrush="#8D9BA8" Background="White" VerticalAlignment="Top" Margin="0,1,0,0">
+              <Border x:Name="Box" Width="18" Height="18" CornerRadius="4" BorderThickness="1.5" BorderBrush="{DynamicResource C_CheckBorder}" Background="{DynamicResource C_Surface}" VerticalAlignment="Top" Margin="0,1,0,0">
                 <TextBlock x:Name="Mark" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="11" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center" Visibility="Collapsed"/>
               </Border>
               <ContentPresenter x:Name="Cp" Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
@@ -1629,7 +1629,7 @@ $script:Xaml = @'
               <Trigger Property="HasContent" Value="False"><Setter TargetName="Cp" Property="Margin" Value="0"/></Trigger>
               <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#0E9C78"/></Trigger>
               <Trigger Property="IsChecked" Value="True"><Setter TargetName="Box" Property="Background" Value="#0E9C78"/><Setter TargetName="Box" Property="BorderBrush" Value="#0E9C78"/><Setter TargetName="Mark" Property="Visibility" Value="Visible"/></Trigger>
-              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#0B7A5E"/><Setter TargetName="Box" Property="BorderThickness" Value="2.5"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{DynamicResource C_AccentInk}"/><Setter TargetName="Box" Property="BorderThickness" Value="2.5"/></Trigger>
               <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.35"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
@@ -1638,8 +1638,8 @@ $script:Xaml = @'
     </Style>
 
     <Style TargetType="TextBox">
-      <Setter Property="BorderBrush" Value="#C3CDD6"/>
-      <Setter Property="Background" Value="White"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource C_Border}"/>
+      <Setter Property="Background" Value="{DynamicResource C_Surface}"/>
       <Setter Property="Padding" Value="6,4"/>
       <Setter Property="VerticalContentAlignment" Value="Center"/>
     </Style>
@@ -1651,22 +1651,22 @@ $script:Xaml = @'
       <Setter Property="CanUserAddRows" Value="False"/>
       <Setter Property="HeadersVisibility" Value="Column"/>
       <Setter Property="GridLinesVisibility" Value="Horizontal"/>
-      <Setter Property="HorizontalGridLinesBrush" Value="#E6EBEF"/>
-      <Setter Property="Background" Value="White"/>
-      <Setter Property="RowBackground" Value="White"/>
-      <Setter Property="BorderBrush" Value="#D9E0E6"/>
+      <Setter Property="HorizontalGridLinesBrush" Value="{DynamicResource C_GridLine}"/>
+      <Setter Property="Background" Value="{DynamicResource C_Surface}"/>
+      <Setter Property="RowBackground" Value="{DynamicResource C_Surface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource C_Line}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="RowHeaderWidth" Value="0"/>
       <Setter Property="MinRowHeight" Value="32"/>
       <Setter Property="ColumnHeaderHeight" Value="36"/>
     </Style>
     <Style TargetType="DataGridColumnHeader">
-      <Setter Property="Background" Value="#F5F7F9"/>
-      <Setter Property="Foreground" Value="#5A6876"/>
+      <Setter Property="Background" Value="{DynamicResource C_Header}"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Muted}"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
       <Setter Property="FontSize" Value="12"/>
       <Setter Property="Padding" Value="10,0"/>
-      <Setter Property="BorderBrush" Value="#D9E0E6"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource C_Line}"/>
       <Setter Property="BorderThickness" Value="0,0,0,1"/>
     </Style>
     <Style TargetType="DataGridCell">
@@ -1684,49 +1684,83 @@ $script:Xaml = @'
         </Setter.Value>
       </Setter>
       <Style.Triggers>
-        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="#CDEBE1"/><Setter Property="Foreground" Value="#17212B"/></Trigger>
+        <Trigger Property="IsSelected" Value="True"><Setter Property="Background" Value="{DynamicResource C_RowSelected}"/><Setter Property="Foreground" Value="{DynamicResource C_Text}"/></Trigger>
       </Style.Triggers>
     </Style>
     <Style x:Key="RiskRow" TargetType="DataGridRow">
       <Style.Triggers>
-        <DataTrigger Binding="{Binding Riesgo}" Value="Sospechoso"><Setter Property="Background" Value="#FBE4E6"/></DataTrigger>
-        <DataTrigger Binding="{Binding Riesgo}" Value="Revisar"><Setter Property="Background" Value="#FDF1DC"/></DataTrigger>
-        <DataTrigger Binding="{Binding Riesgo}" Value="Resto"><Setter Property="Background" Value="#F0F2F4"/></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="Desactivado"><Setter Property="Foreground" Value="#8A96A2"/></DataTrigger>
+        <DataTrigger Binding="{Binding Riesgo}" Value="Sospechoso"><Setter Property="Background" Value="{DynamicResource C_BadSoft}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Riesgo}" Value="Revisar"><Setter Property="Background" Value="{DynamicResource C_WarnSoft}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Riesgo}" Value="Resto"><Setter Property="Background" Value="{DynamicResource C_RestSoft}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Desactivado"><Setter Property="Foreground" Value="{DynamicResource C_Faint}"/></DataTrigger>
       </Style.Triggers>
     </Style>
     <Style x:Key="StateRow" TargetType="DataGridRow">
       <Style.Triggers>
-        <DataTrigger Binding="{Binding Estado}" Value="Problema"><Setter Property="Background" Value="#FBE4E6"/></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="Atención"><Setter Property="Background" Value="#FDF1DC"/></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="Correcto"><Setter Property="Background" Value="#E6F4EC"/></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="Info"><Setter Property="Background" Value="#E8F0FA"/></DataTrigger>
-        <DataTrigger Binding="{Binding Estado}" Value="Deshecho"><Setter Property="Foreground" Value="#8A96A2"/></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Problema"><Setter Property="Background" Value="{DynamicResource C_BadSoft}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Atención"><Setter Property="Background" Value="{DynamicResource C_WarnSoft}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Correcto"><Setter Property="Background" Value="{DynamicResource C_OkRow}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Info"><Setter Property="Background" Value="{DynamicResource C_InfoSoft}"/></DataTrigger>
+        <DataTrigger Binding="{Binding Estado}" Value="Deshecho"><Setter Property="Foreground" Value="{DynamicResource C_Faint}"/></DataTrigger>
       </Style.Triggers>
     </Style>
 
     <Style x:Key="Segment" TargetType="RadioButton">
-      <Setter Property="Foreground" Value="#17212B"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Text}"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="RadioButton">
-            <Border x:Name="Bd" Background="White" BorderBrush="#C3CDD6" BorderThickness="1" CornerRadius="4" Padding="14,6" Margin="0,0,6,8">
+            <Border x:Name="Bd" Background="{DynamicResource C_Surface}" BorderBrush="{DynamicResource C_Border}" BorderThickness="1" CornerRadius="4" Padding="14,6" Margin="0,0,6,8">
               <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <ControlTemplate.Triggers>
-              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#9FAEBB"/></Trigger>
-              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="#E1F5EF"/><Setter TargetName="Bd" Property="BorderBrush" Value="#0E9C78"/><Setter Property="Foreground" Value="#0B7A5E"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource C_BorderHover}"/></Trigger>
+              <Trigger Property="IsChecked" Value="True"><Setter TargetName="Bd" Property="Background" Value="{DynamicResource C_AccentSoft}"/><Setter TargetName="Bd" Property="BorderBrush" Value="#0E9C78"/><Setter Property="Foreground" Value="{DynamicResource C_AccentInk}"/><Setter Property="FontWeight" Value="SemiBold"/></Trigger>
               <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderThickness" Value="2"/></Trigger>
             </ControlTemplate.Triggers>
           </ControlTemplate>
         </Setter.Value>
       </Setter>
     </Style>
+    <Style TargetType="TextBox">
+      <Setter Property="Background" Value="{DynamicResource C_Surface}"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Text}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource C_Border}"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource C_Text}"/>
+      <Setter Property="SelectionBrush" Value="#0E9C78"/>
+    </Style>
+    <Style TargetType="ToolTip">
+      <Setter Property="Background" Value="{DynamicResource C_Surface}"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Text}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource C_Border}"/>
+      <Setter Property="Padding" Value="8,5"/>
+    </Style>
+    <Style TargetType="ScrollBar">
+      <Setter Property="Background" Value="{DynamicResource C_Window}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource C_Window}"/>
+    </Style>
+    <Style x:Key="SideLink" TargetType="Button">
+      <Setter Property="Cursor" Value="Hand"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="Button">
+            <Border x:Name="Bd" Background="Transparent" BorderBrush="Transparent" BorderThickness="1" CornerRadius="6" Padding="12,8">
+              <ContentPresenter/>
+            </Border>
+            <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#203040"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Bd" Property="BorderBrush" Value="#2FD6A6"/></Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="Detail" TargetType="Border">
-      <Setter Property="Background" Value="White"/>
-      <Setter Property="BorderBrush" Value="#D9E0E6"/>
+      <Setter Property="Background" Value="{DynamicResource C_Surface}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource C_Line}"/>
       <Setter Property="BorderThickness" Value="1"/>
       <Setter Property="CornerRadius" Value="8"/>
       <Setter Property="Padding" Value="16,14"/>
@@ -1736,7 +1770,7 @@ $script:Xaml = @'
       <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
       <Setter Property="FontSize" Value="26"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Foreground" Value="#17212B"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Text}"/>
       <Setter Property="Margin" Value="0,0,0,4"/>
     </Style>
     <Style x:Key="Intro" TargetType="TextBlock">
@@ -1745,26 +1779,26 @@ $script:Xaml = @'
       <Setter Property="HorizontalAlignment" Value="Left"/>
       <Setter Property="LineHeight" Value="20"/>
       <Setter Property="Margin" Value="0,0,0,16"/>
-      <Setter Property="Foreground" Value="#5A6876"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Muted}"/>
     </Style>
     <Style x:Key="SectionTitle" TargetType="TextBlock">
       <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI"/>
       <Setter Property="FontSize" Value="17"/>
       <Setter Property="FontWeight" Value="SemiBold"/>
-      <Setter Property="Foreground" Value="#17212B"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Text}"/>
       <Setter Property="Margin" Value="0,18,0,2"/>
     </Style>
     <Style x:Key="SectionNote" TargetType="TextBlock">
       <Setter Property="TextWrapping" Value="Wrap"/>
       <Setter Property="MaxWidth" Value="880"/>
       <Setter Property="HorizontalAlignment" Value="Left"/>
-      <Setter Property="Foreground" Value="#5A6876"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Muted}"/>
       <Setter Property="Margin" Value="0,0,0,10"/>
     </Style>
 
     <Style TargetType="TabControl">
       <Setter Property="TabStripPlacement" Value="Left"/>
-      <Setter Property="Foreground" Value="#17212B"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Text}"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TabControl">
@@ -1783,6 +1817,12 @@ $script:Xaml = @'
                     </StackPanel>
                   </StackPanel>
                   <TextBlock DockPanel.Dock="Bottom" Text="Todo lo que cambies queda apuntado en Deshacer." Foreground="#8B9BAA" FontSize="11.5" TextWrapping="Wrap" Margin="24,0,22,20"/>
+                  <Button x:Name="BtnTheme" DockPanel.Dock="Bottom" Style="{StaticResource SideLink}" Margin="12,0,12,10" ToolTip="Cambia entre el tema claro, el oscuro o el mismo que uses en Windows.">
+                    <StackPanel Orientation="Horizontal">
+                      <TextBlock x:Name="IcoTheme" Text="&#xE770;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="#B3C0CB" VerticalAlignment="Center" Margin="0,0,12,0"/>
+                      <TextBlock x:Name="TxtTheme" Text="Tema: como Windows" Foreground="#B3C0CB" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </Button>
                   <TabPanel IsItemsHost="True" Margin="12,0,12,0"/>
                 </DockPanel>
               </Border>
@@ -1795,7 +1835,7 @@ $script:Xaml = @'
       </Setter>
     </Style>
     <Style TargetType="TabItem">
-      <Setter Property="Foreground" Value="#17212B"/>
+      <Setter Property="Foreground" Value="{DynamicResource C_Text}"/>
       <Setter Property="Cursor" Value="Hand"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="Template">
@@ -1838,14 +1878,14 @@ $script:Xaml = @'
       </DockPanel>
     </Border>
 
-    <Border x:Name="UpdateBar" DockPanel.Dock="Top" Background="#E1F5EF" BorderBrush="#9ED9C6" BorderThickness="0,0,0,1" Padding="24,8" Visibility="Collapsed">
+    <Border x:Name="UpdateBar" DockPanel.Dock="Top" Background="{DynamicResource C_AccentSoft}" BorderBrush="{DynamicResource C_AccentLine}" BorderThickness="0,0,0,1" Padding="24,8" Visibility="Collapsed">
       <DockPanel>
         <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
           <Button x:Name="BtnUpdateNotes" Content="Ver novedades" Margin="0,0,8,0"/>
           <Button x:Name="BtnUpdateNow" Style="{StaticResource Primary}" Content="Actualizar ahora" Margin="0"/>
         </StackPanel>
-        <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="#0B7A5E" VerticalAlignment="Center" Margin="0,0,10,0"/>
-        <TextBlock x:Name="TxtUpdate" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="#0B7A5E" TextWrapping="Wrap"/>
+        <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFont}" FontSize="15" Foreground="{DynamicResource C_AccentInk}" VerticalAlignment="Center" Margin="0,0,10,0"/>
+        <TextBlock x:Name="TxtUpdate" VerticalAlignment="Center" FontWeight="SemiBold" Foreground="{DynamicResource C_AccentInk}" TextWrapping="Wrap"/>
       </DockPanel>
     </Border>
     <TabControl x:Name="Tabs" Background="Transparent" BorderThickness="0">
@@ -1864,7 +1904,7 @@ $script:Xaml = @'
             <TextBox x:Name="TxtAutoSearch" Width="220" Margin="0,3,0,8" Padding="3"/>
           </WrapPanel>
           <Border Grid.Row="2" Style="{StaticResource Detail}" Margin="0,0,0,12">
-            <TextBlock x:Name="TxtAutoBoot" TextWrapping="Wrap" Foreground="#17212B" LineHeight="20"/>
+            <TextBlock x:Name="TxtAutoBoot" TextWrapping="Wrap" Foreground="{DynamicResource C_Text}" LineHeight="20"/>
           </Border>
           <DataGrid x:Name="GridAuto" Grid.Row="3" RowStyle="{StaticResource RiskRow}">
             <DataGrid.Columns>
@@ -1882,7 +1922,7 @@ $script:Xaml = @'
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
               <ScrollViewer Grid.Column="0" MaxHeight="210" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
-                <TextBlock x:Name="TxtAutoDetail" TextWrapping="Wrap" Foreground="#17212B" LineHeight="20"/>
+                <TextBlock x:Name="TxtAutoDetail" TextWrapping="Wrap" Foreground="{DynamicResource C_Text}" LineHeight="20"/>
               </ScrollViewer>
               <WrapPanel Grid.Column="1" VerticalAlignment="Top">
                 <Button x:Name="BtnAutoKeep" Content="Mantener (lo reconozco)" ToolTip="Lo marca como revisado. No cambia nada en el PC."/>
@@ -1924,7 +1964,7 @@ $script:Xaml = @'
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
               <ScrollViewer Grid.Column="0" MaxHeight="200" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
-                <TextBlock x:Name="TxtProcDetail" TextWrapping="Wrap" Foreground="#17212B" LineHeight="20"/>
+                <TextBlock x:Name="TxtProcDetail" TextWrapping="Wrap" Foreground="{DynamicResource C_Text}" LineHeight="20"/>
               </ScrollViewer>
               <WrapPanel Grid.Column="1" VerticalAlignment="Top">
                 <Button x:Name="BtnProcKill" Style="{StaticResource Danger}" Content="Finalizar proceso" ToolTip="Cierra el programa a la fuerza. Si vuelve a aparecer, revisa la pestaña Inicio automático."/>
@@ -1948,7 +1988,7 @@ $script:Xaml = @'
             <Button x:Name="BtnNetWatch" Tag="scan" Content="Vigilar 60 segundos" ToolTip="Apunta todo lo que se conecta durante un minuto, aunque sea un instante. Deja el PC sin tocar mientras tanto."/>
           </WrapPanel>
           <Border Grid.Row="2" Style="{StaticResource Detail}" Margin="0,0,0,12">
-            <TextBlock x:Name="TxtNetSummary" TextWrapping="Wrap" Foreground="#17212B" LineHeight="20" Text="Pulsa &quot;Analizar la red&quot; para empezar."/>
+            <TextBlock x:Name="TxtNetSummary" TextWrapping="Wrap" Foreground="{DynamicResource C_Text}" LineHeight="20" Text="Pulsa &quot;Analizar la red&quot; para empezar."/>
           </Border>
           <WrapPanel Grid.Row="3">
             <RadioButton x:Name="RbNetConn" GroupName="NetView" Style="{StaticResource Segment}" Content="Conexiones" IsChecked="True"/>
@@ -1970,7 +2010,7 @@ $script:Xaml = @'
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
               <ScrollViewer Grid.Column="0" MaxHeight="200" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
-                <TextBlock x:Name="TxtNetDetail" TextWrapping="Wrap" Foreground="#17212B" LineHeight="20"/>
+                <TextBlock x:Name="TxtNetDetail" TextWrapping="Wrap" Foreground="{DynamicResource C_Text}" LineHeight="20"/>
               </ScrollViewer>
               <WrapPanel Grid.Column="1" VerticalAlignment="Top">
                 <Button x:Name="BtnNetBlock" Content="Bloquear en el firewall" ToolTip="Crea una regla para que este programa no pueda conectarse a internet. Se quita desde Deshacer."/>
@@ -2009,7 +2049,7 @@ $script:Xaml = @'
             <Grid>
               <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="300"/></Grid.ColumnDefinitions>
               <ScrollViewer Grid.Column="0" MaxHeight="200" VerticalScrollBarVisibility="Auto" Margin="0,0,12,0">
-                <TextBlock x:Name="TxtSecDetail" TextWrapping="Wrap" Foreground="#17212B" LineHeight="20"/>
+                <TextBlock x:Name="TxtSecDetail" TextWrapping="Wrap" Foreground="{DynamicResource C_Text}" LineHeight="20"/>
               </ScrollViewer>
               <WrapPanel Grid.Column="1" VerticalAlignment="Top">
                 <Button x:Name="BtnSecFix" Style="{StaticResource Primary}" Content="Solucionar"/>
@@ -2150,7 +2190,7 @@ $script:Xaml = @'
               <Button x:Name="BtnReportOpen" Content="Abrir el último informe" IsEnabled="False"/>
               <Button x:Name="BtnReportCopy" Content="Copiar resumen en texto" IsEnabled="False" ToolTip="Copia una versión corta del informe para pegarla en un chat o un correo."/>
             </WrapPanel>
-            <TextBlock x:Name="TxtReportResult" TextWrapping="Wrap" Foreground="#17212B" Margin="0,6,0,0"/>
+            <TextBlock x:Name="TxtReportResult" TextWrapping="Wrap" Foreground="{DynamicResource C_Text}" Margin="0,6,0,0"/>
           </StackPanel>
         </ScrollViewer>
       </TabItem>
@@ -2232,6 +2272,10 @@ Los programas serios llevan una firma digital, como un sello, que demuestra qui�
   Reactivar: deshace una desactivación.
   Eliminar: lo borra, guardando antes una copia. Úsalo solo si estás seguro de que es malware o un resto.
   Buscar en internet / VirusTotal: para averiguar qué es. VirusTotal analiza el archivo con más de 70 antivirus; esta herramienta solo envía su huella (un código que lo identifica), no el archivo.
+
+== Tema claro u oscuro ==
+
+Abajo en la barra lateral está el botón del tema. Cada vez que lo pulsas cambia entre "como Windows" (usa el mismo modo que tengas en la configuración de Windows), oscuro y claro. Se recuerda para la próxima vez. El informe del PC siempre sale en claro, porque es un documento pensado para leer o imprimir.
 
 == Tiempo de arranque ==
 
@@ -3289,14 +3333,122 @@ function Get-IconFont {
     return $script:IconFontObj
 }
 
+
+# --- Tema claro y oscuro ----------------------------------------------------------------------
+# Cada color de la interfaz es un recurso con nombre (C_...). La ventana y las tarjetas lo usan de forma dinámica,
+# así que al cambiar de tema basta con sustituir los recursos y todo se redibuja al momento.
+$script:ThemeKeys = @('C_Window', 'C_Surface', 'C_Text', 'C_Muted', 'C_Faint', 'C_Border', 'C_Line', 'C_BorderHover', 'C_LineHover', 'C_Hover', 'C_Pressed', 'C_CheckBorder', 'C_GridLine', 'C_Header', 'C_RowSelected', 'C_BadSoft', 'C_WarnSoft', 'C_RestSoft', 'C_OkRow', 'C_InfoSoft', 'C_AccentSoft', 'C_AccentInk', 'C_AccentLine', 'C_Bad', 'C_DangerLine', 'C_DangerHover', 'C_DangerLineHover', 'C_CardSelected', 'C_Ok', 'C_OkSoft', 'C_Warn', 'C_Off', 'C_OffSoft', 'C_TileInk', 'C_TileSoft', 'C_Tile')
+$script:Themes = @{
+    Light = @{
+        C_Window = '#EDF1F4'; C_Surface = '#FFFFFF'; C_Text = '#17212B'; C_Muted = '#5A6876'
+        C_Faint = '#8A96A2'; C_Border = '#C3CDD6'; C_Line = '#D9E0E6'; C_BorderHover = '#9FAEBB'
+        C_LineHover = '#AEBBC6'; C_Hover = '#F2F5F7'; C_Pressed = '#E4E9ED'; C_CheckBorder = '#8D9BA8'
+        C_GridLine = '#E6EBEF'; C_Header = '#F5F7F9'; C_RowSelected = '#CDEBE1'; C_BadSoft = '#FBE4E6'
+        C_WarnSoft = '#FDF1DC'; C_RestSoft = '#F0F2F4'; C_OkRow = '#E6F4EC'; C_InfoSoft = '#E8F0FA'
+        C_AccentSoft = '#E1F5EF'; C_AccentInk = '#0B7A5E'; C_AccentLine = '#9ED9C6'; C_Bad = '#B4232F'
+        C_DangerLine = '#E3AEB3'; C_DangerHover = '#FCEDEE'; C_DangerLineHover = '#C9707A'; C_CardSelected = '#F3FBF8'
+        C_Ok = '#19703F'; C_OkSoft = '#E3F4EB'; C_Warn = '#9A5B00'; C_Off = '#5D6874'
+        C_OffSoft = '#EEF1F4'; C_TileInk = '#2C4A63'; C_TileSoft = '#E8EEF3'; C_Tile = '#F2F5F7'
+    }
+    Dark = @{
+        C_Window = '#11181E'; C_Surface = '#1A232B'; C_Text = '#E3E9EE'; C_Muted = '#9DABB8'
+        C_Faint = '#717F8C'; C_Border = '#3C4A56'; C_Line = '#2D3A45'; C_BorderHover = '#5B6C7B'
+        C_LineHover = '#53636F'; C_Hover = '#232E38'; C_Pressed = '#2C3843'; C_CheckBorder = '#73818E'
+        C_GridLine = '#25313B'; C_Header = '#1F2933'; C_RowSelected = '#1B4A3D'; C_BadSoft = '#4B2428'
+        C_WarnSoft = '#47381C'; C_RestSoft = '#242D36'; C_OkRow = '#1C3A2B'; C_InfoSoft = '#1C2C42'
+        C_AccentSoft = '#15392F'; C_AccentInk = '#5FD9B4'; C_AccentLine = '#2A6A57'; C_Bad = '#FF8C95'
+        C_DangerLine = '#7D3D44'; C_DangerHover = '#3B2328'; C_DangerLineHover = '#A6535C'; C_CardSelected = '#16302A'
+        C_Ok = '#5CCB8D'; C_OkSoft = '#1C3A2B'; C_Warn = '#F0B55C'; C_Off = '#8F9BA7'
+        C_OffSoft = '#27313B'; C_TileInk = '#A9C5DB'; C_TileSoft = '#223140'; C_Tile = '#2A3540'
+    }
+}
+$script:ThemeMode = 'sistema'
+$script:IsDark = $false
+$script:SettingsFile = Join-Path $script:DataDir 'ajustes.json'
+
+function Set-Color($El, [string]$Prop, [string]$Color) {
+    # Set-Color $borde 'Background' 'C_Surface' -> sigue al tema; con un color '#RRGGBB' queda fijo.
+    $f = $El.GetType().GetField($Prop + 'Property', [Reflection.BindingFlags]'Public, Static, FlattenHierarchy')
+    if (-not $f) { throw "Set-Color: $($El.GetType().Name) no tiene la propiedad $Prop" }
+    $dp = $f.GetValue($null)
+    if ($Color -like 'C_*') { $El.SetResourceReference($dp, $Color) } else { $El.SetValue($dp, (New-Brush $Color)) }
+}
+
+function Get-Settings {
+    $o = @{ Tema = 'sistema' }
+    try {
+        if (Test-Path -LiteralPath $script:SettingsFile) {
+            $j = [IO.File]::ReadAllText($script:SettingsFile, [Text.Encoding]::UTF8) | ConvertFrom-Json
+            foreach ($p in $j.PSObject.Properties) { $o[$p.Name] = $p.Value }
+        }
+    } catch { }
+    return $o
+}
+
+function Save-Setting([string]$Name, $Value) {
+    try {
+        $o = Get-Settings
+        $o[$Name] = $Value
+        Initialize-DataDir
+        [IO.File]::WriteAllText($script:SettingsFile, ([pscustomobject]$o | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
+    } catch { }
+}
+
+function Test-SystemDarkMode {
+    try { return ((Get-ItemProperty -LiteralPath 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize' -Name AppsUseLightTheme -ErrorAction Stop).AppsUseLightTheme -eq 0) } catch { return $false }
+}
+
+function Set-DarkTitleBar([bool]$Dark) {
+    # Barra de título oscura (Windows 10 20H1 en adelante y Windows 11). Si no se puede, se deja como está.
+    try {
+        if (-not ('RigWardenDwm' -as [type])) {
+            Add-Type -TypeDefinition 'using System; using System.Runtime.InteropServices; public static class RigWardenDwm { [DllImport("dwmapi.dll")] public static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int value, int size); }' -ErrorAction Stop
+        }
+        $h = (New-Object System.Windows.Interop.WindowInteropHelper($script:UI.Window)).EnsureHandle()
+        $v = [int]$Dark
+        if ([RigWardenDwm]::DwmSetWindowAttribute($h, 20, [ref]$v, 4) -ne 0) { [void][RigWardenDwm]::DwmSetWindowAttribute($h, 19, [ref]$v, 4) }
+    } catch { }
+}
+
+function Set-Theme([string]$Mode) {
+    if ($Mode -notin @('claro', 'oscuro', 'sistema')) { $Mode = 'sistema' }
+    $script:ThemeMode = $Mode
+    $dark = ($Mode -eq 'oscuro') -or ($Mode -eq 'sistema' -and (Test-SystemDarkMode))
+    $script:IsDark = $dark
+    $pal = $script:Themes.Light; if ($dark) { $pal = $script:Themes.Dark }
+    $res = $script:UI.Window.Resources
+    foreach ($k in $script:ThemeKeys) { $res[$k] = New-Brush $pal[$k] }
+    if ($script:UI['TxtTheme']) {
+        $label = @{ claro = 'Tema: claro'; oscuro = 'Tema: oscuro'; sistema = 'Tema: como Windows' }[$Mode]
+        $script:UI['TxtTheme'].Text = $label
+        $code = 0xE770; if ($Mode -eq 'claro') { $code = 0xE706 } elseif ($Mode -eq 'oscuro') { $code = 0xE708 }
+        $script:UI['IcoTheme'].Text = [string][char]$code
+    }
+    Set-DarkTitleBar $dark
+}
+
+function Switch-Theme {
+    $next = @{ sistema = 'oscuro'; oscuro = 'claro'; claro = 'sistema' }[$script:ThemeMode]
+    Set-Theme $next
+    Save-Setting 'Tema' $next
+}
+
+function Connect-TemplateControls {
+    # Los controles de la barra lateral están dentro de la plantilla del TabControl: FindName de la ventana no los ve.
+    $tabs = $script:UI.Tabs
+    [void]$tabs.ApplyTemplate()
+    foreach ($n in @('BtnTheme', 'IcoTheme', 'TxtTheme')) { $script:UI[$n] = $tabs.Template.FindName($n, $tabs) }
+}
+
 function Get-UiStyle([string]$Key) { return $script:UI.Window.FindResource($Key) }
 
+# Nombres de los colores del tema (ver $script:Themes). El acento es igual en los dos temas.
 $script:Colors = @{
-    Ink = '#17212B'; Muted = '#5A6876'; Line = '#D9E0E6'; LineHover = '#AEBBC6'
-    Accent = '#0E9C78'; AccentSoft = '#E1F5EF'; AccentInk = '#0B7A5E'; Selected = '#F3FBF8'
-    Ok = '#1E7F4F'; OkSoft = '#E3F4EB'; Warn = '#9A5B00'; WarnSoft = '#FDF1DC'
-    Bad = '#B4232F'; BadSoft = '#FBE4E6'; Off = '#6B7682'; OffSoft = '#EEF1F4'
-    TileInk = '#2C4A63'; TileSoft = '#E8EEF3'
+    Ink = 'C_Text'; Muted = 'C_Muted'; Line = 'C_Line'; LineHover = 'C_LineHover'
+    Accent = '#0E9C78'; AccentSoft = 'C_AccentSoft'; AccentInk = 'C_AccentInk'; Selected = 'C_CardSelected'
+    Ok = 'C_Ok'; OkSoft = 'C_OkSoft'; Warn = 'C_Warn'; WarnSoft = 'C_WarnSoft'
+    Bad = 'C_Bad'; BadSoft = 'C_BadSoft'; Off = 'C_Off'; OffSoft = 'C_OffSoft'
+    TileInk = 'C_TileInk'; TileSoft = 'C_TileSoft'
 }
 
 function New-Glyph([int]$Code, [double]$Size, [string]$Color) {
@@ -3304,7 +3456,7 @@ function New-Glyph([int]$Code, [double]$Size, [string]$Color) {
     $t.Text = [string][char]$Code
     $t.FontFamily = Get-IconFont
     $t.FontSize = $Size
-    $t.Foreground = New-Brush $Color
+    Set-Color $t 'Foreground' $Color
     $t.HorizontalAlignment = 'Center'
     $t.VerticalAlignment = 'Center'
     return $t
@@ -3314,7 +3466,7 @@ function New-Tile([double]$Size, [string]$Bg) {
     $b = New-Object System.Windows.Controls.Border
     $b.Width = $Size; $b.Height = $Size
     $b.CornerRadius = [System.Windows.CornerRadius]::new([Math]::Round($Size / 4.5))
-    $b.Background = New-Brush $Bg
+    Set-Color $b 'Background' $Bg
     $b.VerticalAlignment = 'Top'
     return $b
 }
@@ -3344,11 +3496,11 @@ function New-Chip([string]$Text, [string]$Fg, [string]$Bg) {
     $b.CornerRadius = [System.Windows.CornerRadius]::new(4)
     $b.Padding = [System.Windows.Thickness]::new(7, 2, 7, 2)
     $b.Margin = [System.Windows.Thickness]::new(0, 0, 6, 4)
-    $b.Background = New-Brush $Bg
+    Set-Color $b 'Background' $Bg
     $t = New-Object System.Windows.Controls.TextBlock
     $t.Text = $Text
     $t.FontSize = 11
-    $t.Foreground = New-Brush $Fg
+    Set-Color $t 'Foreground' $Fg
     $b.Child = $t
     return $b
 }
@@ -3383,9 +3535,9 @@ function Set-Pill($Pill, [string]$Kind, [string]$Text) {
         default { $fg = $script:Colors.Off;  $bg = $script:Colors.OffSoft;  $code = 0 }
     }
     $t.Text = $Text
-    $t.Foreground = New-Brush $fg
-    $Pill.Background = New-Brush $bg
-    if ($code) { $g.Text = [string][char]$code; $g.Foreground = New-Brush $fg; $g.Visibility = 'Visible' }
+    Set-Color $t 'Foreground' $fg
+    Set-Color $Pill 'Background' $bg
+    if ($code) { $g.Text = [string][char]$code; Set-Color $g 'Foreground' $fg; $g.Visibility = 'Visible' }
     else { $g.Visibility = 'Collapsed' }
     $Pill.Visibility = 'Visible'
 }
@@ -3420,11 +3572,11 @@ function Set-CardSelected($Check) {
     $card = $Check.Tag
     if (-not $card) { return }
     if ($Check.IsChecked) {
-        $card.BorderBrush = New-Brush $script:Colors.Accent
-        $card.Background = New-Brush $script:Colors.Selected
+        Set-Color $card 'BorderBrush' $script:Colors.Accent
+        Set-Color $card 'Background' $script:Colors.Selected
     } else {
-        $card.BorderBrush = New-Brush $script:Colors.Line
-        $card.Background = New-Brush '#FFFFFF'
+        Set-Color $card 'BorderBrush' $script:Colors.Line
+        Set-Color $card 'Background' 'C_Surface'
     }
 }
 
@@ -3433,8 +3585,8 @@ function New-OptionCard {
     # se puede pulsar para marcarla.
     param([string]$Title, [string]$Desc, $Tile, [object[]]$Chips = @(), [string]$Warning = '', [double]$Width = 340, [scriptblock]$OnChange = $null)
     $card = New-Object System.Windows.Controls.Border
-    $card.Background = New-Brush '#FFFFFF'
-    $card.BorderBrush = New-Brush $script:Colors.Line
+    Set-Color $card 'Background' 'C_Surface'
+    Set-Color $card 'BorderBrush' $script:Colors.Line
     $card.BorderThickness = [System.Windows.Thickness]::new(1)
     $card.CornerRadius = [System.Windows.CornerRadius]::new(8)
     $card.Padding = [System.Windows.Thickness]::new(14, 13, 12, 13)
@@ -3461,7 +3613,7 @@ function New-OptionCard {
     $tt.TextWrapping = 'Wrap'
     $tt.FontSize = 13.5
     $tt.FontWeight = [System.Windows.FontWeights]::SemiBold
-    $tt.Foreground = New-Brush $script:Colors.Ink
+    Set-Color $tt 'Foreground' $script:Colors.Ink
     [void]$sp.Children.Add($tt)
     if ($Desc) {
         $d = New-Object System.Windows.Controls.TextBlock
@@ -3469,7 +3621,7 @@ function New-OptionCard {
         $d.TextWrapping = 'Wrap'
         $d.FontSize = 12.5
         $d.LineHeight = 18
-        $d.Foreground = New-Brush $script:Colors.Muted
+        Set-Color $d 'Foreground' $script:Colors.Muted
         $d.Margin = [System.Windows.Thickness]::new(0, 3, 0, 0)
         [void]$sp.Children.Add($d)
     }
@@ -3484,7 +3636,7 @@ function New-OptionCard {
         $w.Text = $Warning
         $w.TextWrapping = 'Wrap'
         $w.FontSize = 12
-        $w.Foreground = New-Brush $script:Colors.Bad
+        Set-Color $w 'Foreground' $script:Colors.Bad
         $w.Margin = [System.Windows.Thickness]::new(0, 6, 0, 0)
         [void]$sp.Children.Add($w)
     }
@@ -3526,7 +3678,7 @@ function New-OptionCard {
             if ($s.Tag.OnChange) { & $s.Tag.OnChange }
         }
     })
-    $card.Add_MouseEnter({ param($s, $e) if (-not $s.Tag.Check.IsChecked -and $s.Tag.Check.IsEnabled) { $s.BorderBrush = New-Brush $script:Colors.LineHover } })
+    $card.Add_MouseEnter({ param($s, $e) if (-not $s.Tag.Check.IsChecked -and $s.Tag.Check.IsEnabled) { Set-Color $s 'BorderBrush' $script:Colors.LineHover } })
     $card.Add_MouseLeave({ param($s, $e) Set-CardSelected $s.Tag.Check })
 
     return [pscustomobject]@{ Card = $card; Check = $cb; Pill = $pill; Tile = $Tile; Action = $act }
@@ -3631,7 +3783,7 @@ function New-LogoTile([string]$Data, [string]$Bg, [double]$Size = 38) {
 }
 
 function New-ImageTile($Source, [double]$Size = 38) {
-    $b = New-Tile $Size '#F2F5F7'
+    $b = New-Tile $Size 'C_Tile'
     $img = New-Object System.Windows.Controls.Image
     $img.Source = $Source
     $img.Width = [Math]::Round($Size * 0.68); $img.Height = $img.Width
@@ -3773,7 +3925,7 @@ function Set-AppTileIcon($App) {
     $img.Source = $src
     $img.Width = 26; $img.Height = 26
     [System.Windows.Media.RenderOptions]::SetBitmapScalingMode($img, [System.Windows.Media.BitmapScalingMode]::HighQuality)
-    $tile.Background = New-Brush '#F2F5F7'
+    Set-Color $tile 'Background' 'C_Tile'
     $tile.Child = $img
     $tile.Tag = 'icono'
 }
@@ -4253,7 +4405,7 @@ function Show-GamingChecks {
         $a.Text = $c.Consejo
         $a.TextWrapping = 'Wrap'
         $a.FontSize = 12.5
-        $a.Foreground = New-Brush $script:Colors.Muted
+        Set-Color $a 'Foreground' $script:Colors.Muted
         $a.Margin = [System.Windows.Thickness]::new(0, 2, 0, 0)
         [void]$sp.Children.Add($a)
         if ($c.Accion -and -not $c.Ok) {
@@ -5362,6 +5514,9 @@ function Start-RigWarden {
         if ($name) { $script:UI[$name.Value] = $window.FindName($name.Value) }
     }
 
+    Connect-TemplateControls
+    Set-Theme ([string](Get-Settings).Tema)
+    $script:UI['BtnTheme'].Add_Click({ Invoke-Safe { Switch-Theme } })
     $window.Title = "$AppName $AppVersion"
     $window.Tag = "Versión $AppVersion"
     $intro = Get-IntroTexts

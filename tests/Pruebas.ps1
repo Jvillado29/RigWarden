@@ -250,9 +250,64 @@ if ($window) {
         $n = $node.Attributes | Where-Object { $_.LocalName -eq 'Name' } | Select-Object -First 1
         if ($n) { $script:UI[$n.Value] = $window.FindName($n.Value) }
     }
+    Connect-TemplateControls
+    Set-Theme 'claro'
     $used = @([regex]::Matches($code, '\$script:UI\.(\w+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique | Where-Object { $_ -notin @('Window', 'Values', 'Keys', 'Count', 'ContainsKey') })
     $missing = @($used | Where-Object { -not $script:UI[$_] })
     Test-That ($missing.Count -eq 0) 'Todos los controles que usa el código existen' ($missing -join ', ')
+
+    # Tema claro y oscuro
+    $tk = @($script:ThemeKeys)
+    $miss = @($tk | Where-Object { -not $script:Themes.Light.ContainsKey($_) -or -not $script:Themes.Dark.ContainsKey($_) })
+    Test-That ($miss.Count -eq 0 -and $script:Themes.Light.Count -eq $tk.Count -and $script:Themes.Dark.Count -eq $tk.Count) "Los dos temas tienen los mismos $($tk.Count) colores" ($miss -join ', ')
+    $refs = @([regex]::Matches($code, '\bC_[A-Za-z]+') | ForEach-Object { $_.Value } | Sort-Object -Unique)
+    $undef = @($refs | Where-Object { $_ -notin $tk })
+    Test-That ($undef.Count -eq 0) "Todos los colores que usan la ventana y el código existen ($($refs.Count))" ($undef -join ', ')
+    function Get-Lum([string]$Hex) {
+        $c = @(1, 3, 5) | ForEach-Object { $v = [Convert]::ToInt32($Hex.Substring($_, 2), 16) / 255; if ($v -le 0.03928) { $v / 12.92 } else { [math]::Pow(($v + 0.055) / 1.055, 2.4) } }
+        return 0.2126 * $c[0] + 0.7152 * $c[1] + 0.0722 * $c[2]
+    }
+    function Get-Contrast([string]$A, [string]$B) { $l1 = Get-Lum $A; $l2 = Get-Lum $B; return ([math]::Max($l1, $l2) + 0.05) / ([math]::Min($l1, $l2) + 0.05) }
+    $low = @()
+    foreach ($th in @('Light', 'Dark')) {
+        $P = $script:Themes[$th]
+        foreach ($pair in @(@('C_Text', 'C_Surface'), @('C_Text', 'C_Window'), @('C_Muted', 'C_Surface'), @('C_Muted', 'C_Window'), @('C_Text', 'C_RowSelected'), @('C_Text', 'C_BadSoft'), @('C_Text', 'C_WarnSoft'), @('C_Text', 'C_OkRow'), @('C_Text', 'C_InfoSoft'), @('C_AccentInk', 'C_AccentSoft'), @('C_Bad', 'C_BadSoft'), @('C_Bad', 'C_Surface'), @('C_Warn', 'C_WarnSoft'), @('C_Ok', 'C_OkSoft'), @('C_Off', 'C_OffSoft'), @('C_TileInk', 'C_TileSoft'), @('C_Text', 'C_Header'), @('C_Muted', 'C_Header'))) {
+            $r = Get-Contrast $P[$pair[0]] $P[$pair[1]]
+            if ($r -lt 4.5) { $low += "$th $($pair[0])/$($pair[1]) $([math]::Round($r, 2))" }
+        }
+    }
+    Test-That ($low.Count -eq 0) 'Los textos se leen bien en los dos temas (contraste 4,5:1 o más)' ($low -join '; ')
+    $err = ''
+    try {
+        $host1 = @($script:UI.Values | Where-Object { $_ -is [System.Windows.Controls.Panel] })[0]
+        $probe = New-Object System.Windows.Controls.Border
+        [void]$host1.Children.Add($probe)
+        Set-Color $probe 'Background' 'C_Surface'
+        $c1 = "$($probe.Background.Color)"
+        Set-Theme 'oscuro'
+        $c2 = "$($probe.Background.Color)"
+        $win = "$($script:UI.Window.Background.Color)"
+        $lbl = $script:UI['TxtTheme'].Text
+        Set-Theme 'claro'
+        $c3 = "$($probe.Background.Color)"
+        [void]$host1.Children.Remove($probe)
+        if ($c1 -ne '#FFFFFFFF' -or $c2 -ne ('#FF' + $script:Themes.Dark.C_Surface.Substring(1)) -or $c3 -ne '#FFFFFFFF') { $err = "tarjeta: $c1 / $c2 / $c3" }
+        if ($win -ne ('#FF' + $script:Themes.Dark.C_Window.Substring(1))) { $err += " ventana: $win" }
+        if ($lbl -ne 'Tema: oscuro') { $err += " botón: $lbl" }
+    } catch { $err = $_.Exception.Message }
+    Test-That (-not $err) 'El tema cambia al momento, también en lo creado desde el código' $err
+    $err = ''
+    try {
+        $prevSet = $null; if (Test-Path -LiteralPath $script:SettingsFile) { $prevSet = [IO.File]::ReadAllText($script:SettingsFile) }
+        $script:ThemeMode = 'sistema'
+        Switch-Theme; $m1 = $script:ThemeMode; $s1 = (Get-Settings).Tema
+        Switch-Theme; $m2 = $script:ThemeMode
+        Switch-Theme; $m3 = $script:ThemeMode
+        if ($prevSet) { [IO.File]::WriteAllText($script:SettingsFile, $prevSet) } else { Remove-Item -LiteralPath $script:SettingsFile -ErrorAction SilentlyContinue }
+        if ("$m1 $s1 $m2 $m3" -ne 'oscuro oscuro claro sistema') { $err = "$m1 $s1 $m2 $m3" }
+        Set-Theme 'claro'
+    } catch { $err = $_.Exception.Message }
+    Test-That (-not $err) 'El botón del tema pasa por oscuro, claro y como Windows, y se recuerda' $err
 
     foreach ($step in @('Build-AppsPanel', 'Build-GamePanel', 'Build-PrivPanel', 'Update-CleanStatus', 'Update-GameStatus', 'Show-GamingChecks', 'Update-UndoGrid')) {
         $err = ''
