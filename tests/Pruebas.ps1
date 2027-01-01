@@ -38,6 +38,7 @@ $script:DataDir = $tmp
 $script:BackupDir = Join-Path $tmp 'Copias'
 $script:LogFile = Join-Path $tmp 'cambios.json'
 $script:ReviewFile = Join-Path $tmp 'revisados.json'
+$script:SettingsFile = Join-Path $tmp 'ajustes.json'
 $script:PowerPlanFile = Join-Path $tmp 'plan-energia.txt'
 New-Item -ItemType Directory -Path $script:BackupDir -Force | Out-Null
 

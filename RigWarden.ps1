@@ -3385,7 +3385,8 @@ function Save-Setting([string]$Name, $Value) {
     try {
         $o = Get-Settings
         $o[$Name] = $Value
-        Initialize-DataDir
+        $dir = Split-Path -Parent $script:SettingsFile
+        if (-not (Test-Path -LiteralPath $dir)) { New-Item -ItemType Directory -Path $dir -Force | Out-Null }
         [IO.File]::WriteAllText($script:SettingsFile, ([pscustomobject]$o | ConvertTo-Json), (New-Object Text.UTF8Encoding $false))
     } catch { }
 }
