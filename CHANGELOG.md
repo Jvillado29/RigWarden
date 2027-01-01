@@ -4,8 +4,11 @@
 
 - **Modo oscuro.** Abajo en la barra lateral hay un botón para elegir el tema: como Windows (el que tengas en la configuración de Windows), oscuro o claro. Cambia al momento, sin reiniciar, y se recuerda para la próxima vez.
 - En modo oscuro la barra de título de la ventana también se pone oscura (Windows 10 20H1 en adelante y Windows 11).
+- Las etiquetas verde y gris del tema claro tienen algo más de contraste.
 - Todos los colores comprobados para que los textos se lean bien en los dos temas.
 - El informe del PC sigue saliendo en claro, porque es un documento para leer o imprimir.
+- Barras de desplazamiento finas con los colores del tema.
+- Corregido: el resumen de la pestaña Red avisaba de "0 webs bloqueadas" cuando el archivo hosts solo tenía entradas locales.
 
 ## 0.9.1 · 01/01/2027
 

@@ -1047,7 +1047,8 @@ function Get-NetworkScan([int]$WatchSeconds = 0) {
     try {
         $h = Get-HostsAnalysis @(Get-Content -LiteralPath (Join-Path $env:SystemRoot 'System32\drivers\etc\hosts') -ErrorAction Stop)
         if ($h.RedirExterna.Count -gt 0 -or $h.Seguridad.Count -gt 0) { $sum += [pscustomobject]@{ Estado = 'Problema'; Texto = "El archivo hosts redirige o bloquea webs importantes ($($h.RedirExterna.Count + $h.Seguridad.Count)). Revísalo en la pestaña Seguridad." } }
-        elseif ($h.Total -gt 0) { $sum += [pscustomobject]@{ Estado = 'Atención'; Texto = "El archivo hosts bloquea $($h.Bloqueos) web(s), pero no redirige ninguna a otro servidor." } }
+        elseif ($h.Bloqueos -gt 0) { $sum += [pscustomobject]@{ Estado = 'Correcto'; Texto = "El archivo hosts bloquea $($h.Bloqueos) $(if ($h.Bloqueos -eq 1) { 'web' } else { 'webs' }) (suele ser un bloqueador de anuncios o de telemetría) y no redirige ninguna a otro servidor." } }
+        elseif ($h.Total -gt 0) { $sum += [pscustomobject]@{ Estado = 'Correcto'; Texto = 'El archivo hosts solo tiene entradas locales (las añaden programas como Docker o herramientas de desarrollo) y no redirige ninguna web a otro servidor.' } }
         else { $sum += [pscustomobject]@{ Estado = 'Correcto'; Texto = 'El archivo hosts no tiene cambios.' } }
     } catch { }
     try {
